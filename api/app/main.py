@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from . import config, rag, llm, voice, calendar_svc, storage
 from . import sarvam_ai, voice_first, vision_docs, debrief
@@ -283,10 +283,23 @@ def logout(authorization: str = Header(default=""), s=Depends(db)):
 def me(o=Depends(current_owner)): return public_owner(o)
 
 # ---------------- personas ----------------
+READ_LANGUAGES = ("en", "hi", "bn", "ta", "te", "kn", "ml", "mr", "gu", "pa", "or", "as", "ur")
+# The voice layer takes BCP-47 codes; the persona stores the short form.
+READ_LANGUAGE_BCP = {c: c + "-IN" for c in READ_LANGUAGES}
+
 class PersonaIn(BaseModel):
     handle: str; name: str; headline: str = ""; bio: str = ""; rates: str = ""
     faqs: list = []; links: list = []; tone: str = "warm, concise, professional"; accent: str = "lilac"
     languages: list = ["en", "hi"]; availability: dict = {}; published: bool = False; onboarding_step: int = 0; avatar_seed: str = "saya-01"
+    read_language: str = ""
+
+    @field_validator("read_language")
+    @classmethod
+    def _read_language(cls, v):
+        """The language the owner wants the Twyn read back in. Empty means the caller's language.
+        Anything not on the list is ignored rather than stored, so a bad value can never reach TTS."""
+        code = (v or "").strip().lower()[:5]
+        return code if code in READ_LANGUAGES else ""
 
 def reindex_profile(s, p):
     for c in s.scalars(select(Chunk).where(Chunk.persona_id == p.id, Chunk.source.like("profile:%"))): s.delete(c)
@@ -865,7 +878,7 @@ async def refresh_conversation_summary(conversation_id):
         log.exception("conversation summary refresh failed")
 
 class ChatIn(BaseModel):
-    text: str; conversation_id: str = ""; visitor_name: str = ""
+    text: str; conversation_id: str = ""; visitor_name: str = ""; read_in: str = ""
 
 @app.websocket("/ws/stt/{handle}")
 async def ws_stt(ws: WebSocket, handle: str):
@@ -1001,7 +1014,7 @@ def voice_lang(text, r):
     return r.get("language") or guess_lang(text)
 
 @app.post("/api/p/{handle}/voice")
-async def voice_turn(handle: str, audio: UploadFile = File(...), conversation_id: str = Form(""), text_hint: str = Form(""), s=Depends(db)):
+async def voice_turn(handle: str, audio: UploadFile = File(...), conversation_id: str = Form(""), text_hint: str = Form(""), read_in: str = Form(""), s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p: raise HTTPException(404)
     t0 = time.perf_counter(); ms = lambda a: round((time.perf_counter() - a) * 1000)
@@ -1015,12 +1028,25 @@ async def voice_turn(handle: str, audio: UploadFile = File(...), conversation_id
     if not text: return {"conversation_id": conversation_id, "transcript": "", "reply": "", "audio": None, "segments": [], "fallback": fallback or ["stt:empty"]}
     conv = get_conv(s, p, conversation_id, "Voice caller", "voice"); conv.channel = "voice"
     conv.language = voice_lang(text, r); s.commit()
+    # Which language the Twyn is read back in: the caller's choice for this turn, then the owner's
+    # saved reading language, then the language of the conversation. A language the owner has not
+    # configured is ignored, because the cloned voice may not speak it and a silent answer is worse
+    # than an answer in the caller's language.
+    supported = json.loads(p.languages or "[]")
+    asked = (read_in or "").strip().lower()[:5]
+    saved = (p.read_language or "").strip().lower()[:5]
+    chosen = asked if asked in READ_LANGUAGES and asked in supported else (saved if saved in READ_LANGUAGES and saved in supported else "")
+    read_lang = READ_LANGUAGE_BCP.get(chosen, conv.language)
     t1 = time.perf_counter()
     reply, tools, provider, sources = await handle_turn(s, p, conv, text, voice_mode=True)
     llm_ms = ms(t1); segs, mock_audio, tts_ms = [], True, 0
     if reply:
         emb = p.voice_embedding if p.voice_embedding and "mock" not in p.voice_embedding else ""
-        wavs, mock_audio, fb, tts_ms = await voice.speak(reply, conv.language, emb)
+        wavs, mock_audio, fb, tts_ms = await voice.speak(reply, read_lang, emb)
+        if not wavs and read_lang != conv.language:
+            # The reading language produced no audio at all; speak it in the caller's language
+            # rather than leave the turn silent.
+            wavs, mock_audio, fb, tts_ms = await voice.speak(reply, conv.language, emb)
         if fb: fallback.append(fb)
         segs = [base64.b64encode(w).decode() for w in wavs]
     return {"conversation_id": conv.id, "transcript": text, "language": conv.language, "reply": reply, "tools": tools,

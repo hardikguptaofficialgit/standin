@@ -55,6 +55,7 @@ class Persona(Base):
     voice_embedding: Mapped[str] = mapped_column(Text, default="")  # json speaker_embedding
     voice_sample_path: Mapped[str] = mapped_column(String, default="")
     languages: Mapped[str] = mapped_column(Text, default='["en","hi"]')
+    read_language: Mapped[str] = mapped_column(String, default="")  # the language the Twyn is read back in; empty = the caller's
     availability: Mapped[str] = mapped_column(Text, default='{}')
     published: Mapped[bool] = mapped_column(default=False)
     onboarding_step: Mapped[int] = mapped_column(default=0)
@@ -63,7 +64,7 @@ class Persona(Base):
     def to_dict(self, public=False):
         d = dict(id=self.id, handle=self.handle, name=self.name, headline=self.headline, bio=self.bio,
                  rates=self.rates, faqs=json.loads(self.faqs or "[]"), links=json.loads(self.links or "[]"),
-                 tone=self.tone, accent=self.accent, avatar_url=(f"/api/p/{self.handle}/avatar" if self.avatar_path and not self.avatar_path.startswith("avatar://") else ""), avatar_seed=avatar_style_from_path(self.avatar_path), languages=json.loads(self.languages or "[]"), availability=json.loads(self.availability or "{}"), published=bool(self.published), onboarding_step=self.onboarding_step or 0, has_voice=bool(self.voice_embedding or self.voice_sample_path))
+                 tone=self.tone, accent=self.accent, avatar_url=(f"/api/p/{self.handle}/avatar" if self.avatar_path and not self.avatar_path.startswith("avatar://") else ""), avatar_seed=avatar_style_from_path(self.avatar_path), languages=json.loads(self.languages or "[]"), availability=json.loads(self.availability or "{}"), published=bool(self.published), onboarding_step=self.onboarding_step or 0, has_voice=bool(self.voice_embedding or self.voice_sample_path), read_language=self.read_language or "")
         if not public: d["owner_id"] = self.owner_id
         return d
 
