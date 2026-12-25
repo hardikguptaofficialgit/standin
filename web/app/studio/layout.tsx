@@ -52,6 +52,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
   async function logout() { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); localStorage.removeItem("proxy_token"); r.replace("/login"); }
   function dismissCalendarPrompt() { if (me?.id) localStorage.setItem(`saya-calendar-prompt-${me.id}`, "1"); setCalendarPrompt(false); }
   const st = me?.calendar_status;
+  const initials = (persona?.name || me?.name || me?.email || "S").split(/[\s@.]+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
 
   if (!me || !loaded || !persona) return <main className="grid min-h-screen place-items-center text-[13px] text-ink-mute"><Backdrop /><SayaLoader label="Loading your studio" /></main>;
 
@@ -77,7 +78,9 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
           </nav>
           <a href={`/p/${persona.handle}`} target="_blank" className="mb-1 flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-soft hover:bg-white/60"><ArrowSquareOut size={16} />{!collapsed && "Public page"}</a>
           <div className={clsx("flex items-center gap-2 rounded-xl px-1.5 py-1.5", !collapsed && "hairline bg-white/50")}>
-            <ProfileAvatar seed={persona.name || me.name || me.email} image={persona.avatar_url ? `${API}${persona.avatar_url}` : me.picture} size={28} />
+            {persona.avatar_url || me.picture
+              ? <ProfileAvatar seed={persona.name || me.name || me.email} image={persona.avatar_url ? `${API}${persona.avatar_url}` : me.picture} size={28} />
+              : <span aria-hidden className="display grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lilac/70 text-[11px]">{initials}</span>}
             {!collapsed && <div className="min-w-0 flex-1"><div className="truncate text-[12.5px] font-medium">{me.name}</div><div className="truncate text-[11px] text-ink-mute">{me.email}</div></div>}
             {!collapsed && <button aria-label="Sign out" title="Sign out" onClick={logout} className="text-ink-mute hover:text-ink"><SignOut size={15} /></button>}
           </div>

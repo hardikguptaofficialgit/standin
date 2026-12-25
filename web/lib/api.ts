@@ -1,4 +1,13 @@
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8100";
+/** The address a visitor should see. Set NEXT_PUBLIC_PUBLIC_ORIGIN for the recording; the
+ *  localhost fallback exists so a dev build never prints a laptop address to a reader. */
+export const PUBLIC_ORIGIN = (process.env.NEXT_PUBLIC_PUBLIC_ORIGIN || "").replace(/\/$/, "");
+export function publicUrl(path: string) {
+  if (PUBLIC_ORIGIN) return `${PUBLIC_ORIGIN}${path}`;
+  if (typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)/.test(window.location.hostname)) return `${window.location.origin}${path}`;
+  return `https://saya.ai${path}`;
+}
+export function prettyUrl(url: string) { return url.replace(/^https?:\/\//, ""); }
 export const WS = process.env.NEXT_PUBLIC_WS_URL || API.replace(/^http/, "ws");
 
 export function token() {

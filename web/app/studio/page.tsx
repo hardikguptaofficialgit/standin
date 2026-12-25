@@ -2,11 +2,70 @@
 import Link from "next/link";
 import { ChatCircle, Users, CalendarCheck, Waveform, Copy, ArrowRight, Check, Microphone, Clock, ShareNetwork } from "@phosphor-icons/react";
 import { Card, Pill } from "@/components/ui";
+import { API, publicUrl, prettyUrl, token } from "@/lib/api";
+import { useState } from "react";
+import { CircleNotch } from "@phosphor-icons/react";
+import { api } from "@/lib/api";
 import { useStudio, Page, Empty, Skeleton, ago, fmtIST } from "./ctx";
+
+type Memo = { busy?: boolean; text?: string; url?: string; error?: string };
+
+/** The debrief is the owner-facing half of a call: a short memo in their own cloned voice.
+ *  It belongs on the Overview, not buried behind a conversation row. */
+function VoiceDebriefs({ conversations, onCopy }: { conversations: any[]; onCopy: () => void }) {
+  const [memos, setMemos] = useState<Record<string, Memo>>({});
+  const set = (id: string, patch: Memo) => setMemos((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
+  async function listen(id: string) {
+    set(id, { busy: true, error: undefined });
+    try {
+      let memo: any = null;
+      try { memo = await api(`/api/conversations/${id}/debrief`); } catch { memo = await api(`/api/conversations/${id}/debrief`, { method: "POST" }); }
+      let url = "";
+      if (memo?.audio_url) {
+        const response = await fetch(API + memo.audio_url, { headers: { Authorization: `Bearer ${token()}` } });
+        if (response.ok) url = URL.createObjectURL(await response.blob());
+      }
+      set(id, { busy: false, text: memo?.text, url });
+    } catch (error: any) { set(id, { busy: false, error: error?.message || "Could not write the debrief" }); }
+  }
+  const rows = conversations.slice(0, 3);
+  return (
+    <Card className="p-4">
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-[14px] font-medium">Voice debriefs</h2>
+        <span className="text-[11.5px] text-ink-mute">In your cloned voice, after each call</span>
+      </div>
+      {rows.length === 0 ? (
+        <Empty icon={<Waveform size={18} />} title="No calls to summarise yet" sub="After a visitor talks to your Saya, the memo lands here and you can hear it in one tap." action={<button onClick={onCopy} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><Copy size={13} />Copy my link</button>} />
+      ) : (
+        <div className="mt-2 space-y-1.5">
+          {rows.map((conversation) => {
+            const memo = memos[conversation.id] || {};
+            return (
+              <div key={conversation.id} className="clay-pressed px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-medium">{conversation.visitor_name}</div>
+                    <div className="truncate text-[12px] text-ink-soft">{memo.text || conversation.summary || conversation.last}</div>
+                  </div>
+                  <button onClick={() => listen(conversation.id)} disabled={memo.busy}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium disabled:opacity-50">
+                    {memo.busy ? <CircleNotch size={13} className="animate-spin" /> : <Waveform size={13} />}{memo.busy ? "Writing" : memo.url ? "Replay" : "Listen"}
+                  </button>
+                </div>
+                {memo.url && <audio controls src={memo.url} className="mt-2 h-8 w-full" />}
+                {memo.error && <p className="mt-1 text-[12px] text-peach-deep">{memo.error}</p>}
+              </div>);
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export default function Overview() {
   const { persona: p, ov, toast, me } = useStudio();
-  const link = typeof window !== "undefined" ? `${location.origin}/p/${p.handle}` : "";
+  const link = publicUrl(`/p/${p.handle}`);
   const copyLink = () => { navigator.clipboard.writeText(link).then(() => toast("Link copied")).catch(() => toast("Copy failed, select it by hand", "err")); };
   const upcoming = (ov?.bookings || []).filter((b: any) => new Date(b.start + "+05:30") > new Date());
   const stats = [
@@ -25,7 +84,7 @@ export default function Overview() {
   ];
   return (
     <Page title={`Hi ${(me.name || "there").split(" ")[0]}`} sub={started ? "What your Saya has been up to." : "Your Saya is live. Three things make it useful."}
-      actions={<button onClick={copyLink} className="clay-sm inline-flex h-8 items-center gap-1.5 bg-white px-3 text-[13px] font-medium"><Copy size={14} /><span className="font-mono text-[12px]">{link.replace(/^https?:\/\//, "")}</span></button>}>
+      actions={<button onClick={copyLink} className="clay-sm inline-flex h-8 items-center gap-1.5 bg-white px-3 text-[13px] font-medium"><Copy size={14} /><span className="font-mono text-[12px]">{prettyUrl(link)}</span></button>}>
       {!ov ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(({ l, I, t }) => (
           <Card key={l} className="p-4"><span className={`clay-sm grid h-8 w-8 place-items-center ${t}`}><I size={15} /></span>
@@ -41,7 +100,7 @@ export default function Overview() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-1.5 text-[12px] font-medium text-mint-deep"><Check size={13} weight="bold" />Live</div>
-              <h2 className="display mt-1 text-[22px] leading-tight">Your Saya is ready at <span className="font-mono text-[17px]">saya.ai/{p.handle}</span></h2>
+              <h2 className="display mt-1 text-[22px] leading-tight">Your Saya is ready at <span className="font-mono text-[17px]">{prettyUrl(link)}</span></h2>
               <p className="mt-1 max-w-lg text-[13px] leading-relaxed text-ink-soft">Nobody has visited yet. Share the link, or finish the two things below and the first visitor gets the whole experience.</p>
             </div>
             <a href={`/p/${p.handle}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Open my Saya <ArrowRight size={13} /></a>
@@ -72,6 +131,7 @@ export default function Overview() {
               <div key={b.id} className="clay-pressed flex items-center justify-between gap-3 px-3 py-2 text-[13px]"><div className="min-w-0"><div className="truncate font-medium">{b.guest_name}</div><div className="truncate text-[12px] text-ink-soft">{b.topic || "Meeting"}</div></div><Pill tone="mint">{fmtIST(b.start + "+05:30")}</Pill></div>))}</div>}
         </Card>
       </div>
+      {ov && <div className="mt-3"><VoiceDebriefs conversations={ov.conversations || []} onCopy={copyLink} /></div>}
     </Page>
   );
 }
