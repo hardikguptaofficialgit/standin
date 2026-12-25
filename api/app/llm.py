@@ -85,19 +85,42 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "contact": {"type": "string"}, "intent": {"type": "string"}}, "required": ["intent"]}}},
 ]
 
-def providers():
+def providers(voice: bool = False):
+    """Sarvam first, fastest path first.
+
+    sarvam-105b-conversations does not think before answering, so it returns in about a second
+    and is what a live turn should use. The flagship sarvam-105b reasons first and can take 15 s
+    on a short Hinglish question, which is not survivable on stage, so it is only the second
+    attempt, reached when the fast path errors or times out.
+    """
+    fast = config.SARVAM_VOICE_MODEL if voice else config.SARVAM_FAST_MODEL
     catalog = {
+        "sarvam": (f"{config.SARVAM_BASE}/v2/chat/completions", config.SARVAM_API_KEY, fast),
+        "sarvam-deep": (f"{config.SARVAM_BASE}/v2/chat/completions", config.SARVAM_API_KEY,
+                        config.SARVAM_CHAT_MODEL),
         "meta": ("https://api.meta.ai/v1/chat/completions", config.META_API_KEY, config.META_MODEL),
         "groq": ("https://api.groq.com/openai/v1/chat/completions", config.GROQ_API_KEY, config.GROQ_MODEL),
         "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", config.NVIDIA_API_KEY, config.NVIDIA_MODEL),
         "openrouter": ("https://openrouter.ai/api/v1/chat/completions", config.OPENROUTER_API_KEY, config.OPENROUTER_MODEL),
     }
-    return [(name, *catalog[name]) for name in config.LLM_PROVIDER_ORDER if name in catalog and catalog[name][1]]
+    order = list(config.LLM_PROVIDER_ORDER)
+    if "sarvam" in order and "sarvam-deep" not in order:
+        order.insert(order.index("sarvam") + 1, "sarvam-deep")
+    return [(name, *catalog[name]) for name in order if name in catalog and catalog[name][1]]
 
-async def complete(messages, tools=None):
+def headers_for(name: str, key: str) -> dict:
+    """Sarvam authenticates with api-subscription-key; the others use a bearer token."""
+    return {"api-subscription-key": key} if name.startswith("sarvam") else {"Authorization": f"Bearer {key}"}
+
+def attempt_timeout(name: str) -> float:
+    if name == "sarvam": return config.SARVAM_TIMEOUT_SECONDS
+    if name == "sarvam-deep": return config.SARVAM_DEEP_TIMEOUT_SECONDS
+    return META_ATTEMPT_TIMEOUT_SECONDS if name == "meta" else STREAM_PROVIDER_TIMEOUT_SECONDS
+
+async def complete(messages, tools=None, voice=False, force_tool=False):
     """Returns (assistant_message_dict, provider_name)."""
     deadline = time.perf_counter() + COMPLETE_DEADLINE_SECONDS
-    for name, url, key, model in providers():
+    for name, url, key, model in providers(voice):
         remaining = deadline - time.perf_counter()
         if remaining <= 0:
             log.warning("LLM completion deadline reached; using fallback")
@@ -108,17 +131,24 @@ async def complete(messages, tools=None):
             body = {"model": model, "messages": messages, "temperature": 0.4}
             if name in ("nvidia", "meta"):
                 body["max_tokens"] = META_OUTPUT_LIMIT
+            if name.startswith("sarvam"):
+                # 105B is a reasoning model: reasoning tokens count against max_tokens, so a 700
+                # cap can be spent entirely on thinking and return an empty completion.
+                body["max_tokens"] = 2048 if name == "sarvam-deep" else 320
+                if name == "sarvam-deep":
+                    # These are short spoken answers about availability; do not deliberate.
+                    body["reasoning_effort"] = "low"
                 # Keep visitor chat/tool turns responsive. Meta's default reasoning
                 # depth is much higher than these short, retrieval-backed turns need.
                 body["reasoning_effort"] = "minimal" if name == "meta" else "low"
             if tools: body["tools"] = tools
+            if tools and force_tool: body["tool_choice"] = "required"
             reservation = await _reserve_meta_async(messages, tools) if name == "meta" else None
             # The provider order is latency-aware and configurable. Each slow
             # provider gets a bounded attempt so outages do not block visitors.
-            provider_timeout = META_ATTEMPT_TIMEOUT_SECONDS if name == "meta" else STREAM_PROVIDER_TIMEOUT_SECONDS
-            timeout = min(provider_timeout, max(1.0, remaining))
+            timeout = min(attempt_timeout(name), max(1.0, remaining))
             async with httpx.AsyncClient(timeout=timeout) as c:
-                r = await asyncio.wait_for(c.post(url, headers={"Authorization": f"Bearer {key}"}, json=body), timeout=timeout)
+                r = await asyncio.wait_for(c.post(url, headers=headers_for(name, key), json=body), timeout=timeout)
             r.raise_for_status()
             data = r.json()
             if name == "meta":
@@ -189,11 +219,11 @@ async def summarize(transcript: str):
     first = lines[0][8:].strip() if lines else "No visitor messages"
     return f"Visitor asked: {first[:140]}. {len(lines)} visitor message(s)."
 
-async def stream(messages, tools=None):
+async def stream(messages, tools=None, voice=False, force_tool=False):
     """Streaming chat completion. Yields ("text", delta) as tokens arrive, then exactly one
     ("done", {"content", "tool_calls", "provider"}). Falls back to complete() if streaming fails
     before any token was sent."""
-    for name, url, key, model in providers():
+    for name, url, key, model in providers(voice):
         sent, content, calls = False, "", {}
         reservation, usage = None, None
         started = time.perf_counter()
@@ -202,14 +232,14 @@ async def stream(messages, tools=None):
             if name in ("nvidia", "meta"): body["max_tokens"] = META_OUTPUT_LIMIT
             if name == "nvidia": body["reasoning_effort"] = "low"
             if tools: body["tools"] = tools
+            if tools and force_tool: body["tool_choice"] = "required"
             if name == "meta":
                 reservation = await _reserve_meta_async(messages, tools)
                 body["stream_options"] = {"include_usage": True}
                 body["reasoning_effort"] = "minimal"
-            provider_timeout = META_ATTEMPT_TIMEOUT_SECONDS if name == "meta" else STREAM_PROVIDER_TIMEOUT_SECONDS
-            timeout = provider_timeout
+            timeout = attempt_timeout(name)
             async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, read=timeout)) as c:
-                async with c.stream("POST", url, headers={"Authorization": f"Bearer {key}"}, json=body) as r:
+                async with c.stream("POST", url, headers=headers_for(name, key), json=body) as r:
                     r.raise_for_status()
                     async for line in r.aiter_lines():
                         if not line.startswith("data:"): continue

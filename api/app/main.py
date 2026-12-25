@@ -12,10 +12,14 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from . import config, rag, llm, voice, calendar_svc, storage
+from . import sarvam_ai, voice_first, vision_docs, debrief
 from .db import SessionLocal, Owner, Persona, Chunk, DocumentAsset, Conversation, Message, Lead, Booking, AuthSession, row, now, avatar_marker
 
 import logging
 log = logging.getLogger("proxy")
+if not config.SARVAM_API_KEY:
+    log.warning(config.sarvam_status()["warning"])
+    print("!! " + config.sarvam_status()["warning"], flush=True)
 app = FastAPI(title="Saya API")
 
 # ---------------- realtime hub (visitor + owner sockets per conversation) ----------------
@@ -91,7 +95,7 @@ def root():
     return {"ok": True, "service": "Saya API", "docs": "/docs", "version": "1.0.0"}
 
 @app.get("/api/health")
-def health(): return {"ok": True, "modes": config.modes()}
+def health(): return {"ok": True, "modes": config.modes(), **config.sarvam_status()}
 
 @app.get("/api/health/db")
 def health_db():
@@ -397,7 +401,9 @@ async def upload_doc(pid: str, file: UploadFile = File(...), o=Depends(current_o
 async def upload_voice(pid: str, file: UploadFile = File(...), o=Depends(current_owner), s=Depends(db)):
     p = owned(s, pid, o); data = await read_capped(file, config.MAX_AUDIO_BYTES); file.filename = safe_name(file.filename)
     secs = voice.wav_seconds(data)
-    if secs is not None and not 5 <= secs <= 31: raise HTTPException(422, f"Sample is {secs:.0f}s. Gnani cloning needs 5 to 30 seconds.")
+    # Sarvam needs a 10 s floor; the voice-first flow cuts the best 14 s window from a longer take.
+    lo, hi = (10, 900) if config.VOICE_PROVIDER == "sarvam" else (5, 31)
+    if secs is not None and not lo <= secs <= hi: raise HTTPException(422, f"Sample is {secs:.0f}s. Voice cloning needs {lo} to {hi - 1} seconds.")
     old_sample = p.voice_sample_path
     new_sample = storage.put(f"personas/{p.id}/voice/{uuid.uuid4().hex}-{file.filename}", data, file.content_type or "application/octet-stream")
     try: p.voice_embedding = await voice.clone_embedding(data, file.filename)
@@ -416,7 +422,7 @@ async def upload_voice(pid: str, file: UploadFile = File(...), o=Depends(current
     if old_sample and old_sample != new_sample:
         try: storage.delete(old_sample)
         except Exception: log.exception("Failed to remove the replaced voice sample")
-    return {"ok": True, "mock": not config.GNANI_API_KEY, "seconds": secs, "dims": (json.loads(p.voice_embedding).get("shape") if p.voice_embedding else None)}
+    return {"ok": True, "mock": not config.voice_ready(), "seconds": secs, "dims": (json.loads(p.voice_embedding).get("shape") if p.voice_embedding else None)}
 
 @app.post("/api/personas/{pid}/avatar")
 async def upload_avatar(pid: str, file: UploadFile = File(...), o=Depends(current_owner), s=Depends(db)):
@@ -529,7 +535,7 @@ def system_prompt(p, ctx, lang, voice_mode):
     return f"""You are Saya, the AI persona of {p.name} ({p.headline}). Speak in first person as {p.name}. Tone: {p.tone}.
 Profile: {p.headline}. {p.bio} {("Rates: " + p.rates) if p.rates else ""}
 Answer ONLY from the profile and knowledge below. If the answer is not there, say you do not know yet and offer to pass a message or book a call. Never invent prices, dates or facts.
-Reply in the caller's language: {LANG_NAMES.get(lang, lang)}. {"Keep replies under 2 short sentences; this will be spoken aloud." if voice_mode else "Keep replies short and clear."}
+Reply in the caller's language: {LANG_NAMES.get(lang, lang)}. {"Answer in ONE short spoken sentence. No preamble, no restating the question, just the answer." if voice_mode else "Keep replies short and clear."}
 No emojis, no markdown, no bullet lists, plain sentences. When offering times, name at most three, and copy each slot's 'say' text from check_availability exactly. Use tools to check availability, book meetings and capture leads. Today is {dt.datetime.now(calendar_svc.IST).strftime('%A %d %B %Y')} (IST).
 Profile FAQs:
 {faq_text}
@@ -537,6 +543,15 @@ Profile links:
 {link_text}
 Knowledge:
 {k}"""
+
+MEET_WORDS = ("meet", "meeting", "call", "slot", "available", "availability", "book", "schedule",
+              "milna", "milte", "baat", "time hai", "free", "kal", "aaj", "parso", "shaam", "subah", "baje")
+
+def wants_meeting(text: str) -> bool:
+    """A visitor asking about time or a call should reach the calendar tools rather than a guess.
+    Small models sometimes answer from the profile instead of calling check_availability."""
+    low = (text or "").lower()
+    return any(w in low for w in MEET_WORDS)
 
 def booking_context(s, conv):
     """Extract reversible booking context from the active conversation."""
@@ -551,6 +566,35 @@ def booking_context(s, conv):
             if hit: name = hit.group(1).strip(" .")[:60]
     return {"name": name, "email": email}
 
+# Speculative availability: while the visitor is still talking, a booking-sounding partial
+# transcript warms the calendar so the tool call is already answered when the model asks.
+# Reads only, never a booking; book_meeting re-validates the slot against live bookings, so a
+# stale suggestion can only be refused, never wrongly confirmed.
+_SLOT_CACHE = {}
+_SLOT_TTL = 20.0
+
+def _cached_slots(pid):
+    hit = _SLOT_CACHE.get(pid)
+    if hit and (time.time() - hit[0]) < _SLOT_TTL: return hit[1]
+    return None
+
+async def prefetch_slots(pid):
+    if _cached_slots(pid) is not None: return
+    s = SessionLocal()
+    try:
+        p = s.get(Persona, pid)
+        if not p: return
+        rules = calendar_svc.rules_of(p); owner = s.get(Owner, p.owner_id)
+        cal = calendar_svc.for_owner(owner, s)
+        bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
+        s.commit()
+        slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, 7), days=7, limit=200, per_day=8)
+        _SLOT_CACHE[pid] = (time.time(), slots)
+    except Exception as e:
+        log.warning("speculative availability failed: %s", type(e).__name__)
+    finally:
+        s.close()
+
 async def run_tool(s, p, conv, name, args):
     owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s)
     rules = calendar_svc.rules_of(p); dur = int(rules["duration"])
@@ -561,7 +605,11 @@ async def run_tool(s, p, conv, name, args):
         try: days = max(0, min(int(args.get("days") or 7), 30))
         except (TypeError, ValueError): days = 7
         requested_date = str(args.get("date") or "")[:10]
-        slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days, limit=200, per_day=8)
+        slots = _cached_slots(p.id) if days <= 7 else None
+        if slots is None:
+            slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days, limit=200, per_day=8)
+        else:
+            slots = list(slots)
         if requested_date:
             slots = [x for x in slots if x["start"].startswith(requested_date)]
         tod = str(args.get("time_of_day") or "").lower()
@@ -651,7 +699,7 @@ async def agent_reply(s, p, conv, text, voice_mode=False):
     msgs.append({"role": "user", "content": text})
     tools_used, provider = [], "mock"
     for _ in range(4):
-        m, provider = await llm.complete(msgs, llm.TOOLS)
+        m, provider = await llm.complete(msgs, llm.TOOLS, voice=voice_mode, force_tool=(not tools_used and wants_meeting(text)))
         calls = m.get("tool_calls") or []
         if not calls: return (m.get("content") or "").strip(), tools_used, provider, [c.source for _, c in ctx]
         msgs.append({"role": "assistant", "content": m.get("content"), "tool_calls": calls})
@@ -665,6 +713,9 @@ async def agent_reply(s, p, conv, text, voice_mode=False):
                 if res.get("booking_status") in {"needs_details", "needs_slot", "calendar_error", "conflict"}:
                     return (res.get("message") or res.get("error") or "I could not confirm that slot. Please choose another available time.", tools_used, provider, [c.source for _, c in ctx])
             msgs.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(res)})
+            if voice_mode:
+                # Answer straight away from the tool result instead of deliberating over it.
+                msgs.append({"role": "system", "content": "Answer now in one short spoken sentence, using the tool result above. Do not explain or offer options unless the caller asked for them."})
     return "Let me get back to you on that.", tools_used, provider, []
 
 def get_conv(s, p, cid, visitor_name, channel):
@@ -759,6 +810,80 @@ async def refresh_conversation_summary(conversation_id):
 
 class ChatIn(BaseModel):
     text: str; conversation_id: str = ""; visitor_name: str = ""
+
+@app.websocket("/ws/stt/{handle}")
+async def ws_stt(ws: WebSocket, handle: str):
+    """Browser mic -> Sarvam realtime speech to text -> interim and final transcripts.
+
+    The visitor's audio streams up while they are still talking, so by the time they stop the
+    final transcript lands in a few hundred milliseconds instead of a full REST call.
+    """
+    await ws.accept()
+    if not config.SARVAM_API_KEY:
+        await ws.send_json({"type": "error", "message": "Sarvam is not configured"}); await ws.close(); return
+    import websockets as _websockets
+    warmed = False
+    pid = None
+    _s = SessionLocal()
+    try:
+        _p = _s.scalar(select(Persona).where(Persona.handle == handle))
+        pid = _p.id if _p else None
+    finally:
+        _s.close()
+    url = (f"{config.SARVAM_STT_WS}?language_code=auto&model={config.SARVAM_STT_MODEL}"
+           f"&mode={config.SARVAM_STT_MODE}&stream_type=fast&endpointing=manual"
+           f"&encoding=linear16&sample_rate={config.SARVAM_STT_RATE}")
+    try:
+        async with _websockets.connect(url, additional_headers={"api-subscription-key": config.SARVAM_API_KEY},
+                                       open_timeout=10, close_timeout=3) as up:
+            async def pump_up():
+                started = False
+                while True:
+                    try: msg = await ws.receive()
+                    except Exception: break
+                    if msg.get("type") == "websocket.disconnect": break
+                    if (msg.get("text") or "") == "end":
+                        # the browser finished the utterance but keeps the socket open for the final
+                        await up.send(json.dumps({"event": "speech_end"}))
+                        await up.send(json.dumps({"event": "flush"}))
+                        ended = True
+                        return
+                    chunk = msg.get("bytes")
+                    if chunk:
+                        if not started:
+                            await up.send(json.dumps({"event": "speech_start"})); started = True
+                        await up.send(json.dumps({"event": "audio_input", "audio": base64.b64encode(chunk).decode()}))
+                if started:
+                    await up.send(json.dumps({"event": "speech_end"}))
+                    await up.send(json.dumps({"event": "flush"}))
+            async def pump_down():
+                async for raw in up:
+                    try: js = json.loads(raw)
+                    except Exception: continue
+                    ev = js.get("event")
+                    if ev == "transcript.partial":
+                        text = js.get("text", "")
+                        await ws.send_json({"type": "partial", "text": text})
+                        if text and wants_meeting(text) and not warmed:
+                            warmed = True
+                            asyncio.create_task(prefetch_slots(pid))
+                    elif ev == "transcript.final":
+                        await ws.send_json({"type": "final", "text": js.get("text", ""), "language": js.get("language", "")})
+                        return
+            up_task = asyncio.create_task(pump_up())
+            down_task = asyncio.create_task(pump_down())
+            await up_task                      # browser finished speaking
+            try: await asyncio.wait_for(down_task, timeout=4)   # give the final transcript a moment
+            except Exception: down_task.cancel()
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        log.warning("streaming STT failed: %s", type(e).__name__)
+        try: await ws.send_json({"type": "error", "message": "streaming speech to text unavailable"})
+        except Exception: pass
+    finally:
+        try: await ws.close()
+        except Exception: pass
 
 @app.post("/api/p/{handle}/chat")
 async def chat(handle: str, b: ChatIn, s=Depends(db)):
@@ -875,7 +1000,7 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
     tools_used = []
     for _ in range(4):
         final = None
-        async for kind, val in llm.stream(msgs, llm.TOOLS):
+        async for kind, val in llm.stream(msgs, llm.TOOLS, voice=voice_mode, force_tool=(not tools_used and wants_meeting(text))):
             if kind == "text": yield "text", val
             else: final = val
         calls = final["tool_calls"]
@@ -889,11 +1014,15 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
             yield "tool", {"name": c["function"]["name"], "result": res}
             tools_used.append({"name": c["function"]["name"], "args": args, "result": res})
             msgs.append({"role": "tool", "tool_call_id": c["id"] or "call_0", "content": json.dumps(res, ensure_ascii=False)})
+            if voice_mode:
+                # Answer straight away from the tool result instead of deliberating over it.
+                msgs.append({"role": "system", "content": "Answer now in one short spoken sentence, using the tool result above. Do not explain or offer options unless the caller asked for them."})
     yield "text", "Let me get back to you on that."
     yield "done", {"content": "Let me get back to you on that.", "tools": tools_used, "provider": "fallback", "sources": []}
 
 @app.post("/api/p/{handle}/voice/stream")
-async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_id: str = Form(""), text_hint: str = Form("")):
+async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_id: str = Form(""), text_hint: str = Form(""),
+                       skip_stt: str = Form("")):
     """Streaming voice turn as NDJSON events: transcript, text (LLM tokens), audio (raw PCM16
     chunks from Timbre SSE, sentence by sentence), done (latency). TTS of sentence 1 starts as
     soon as the LLM finishes it, while later tokens are still arriving."""
@@ -905,9 +1034,14 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
         try:
             p = s.scalar(select(Persona).where(Persona.handle == handle))
             if not p: yield ev({"type": "error", "message": "not found"}); return
-            try: r = await voice.stt(data, fname)
-            except Exception as e:
-                log.warning("STT failed: %s", e); fallback.append(f"stt:{type(e).__name__}"); r = {"transcript": "", "language": "en-IN", "mock": True}
+            if skip_stt and text_hint.strip():
+                # The browser streamed the audio to /ws/stt while the visitor was talking, so the
+                # transcript is already in hand and this turn owes nothing to speech recognition.
+                r = {"transcript": text_hint.strip(), "language": "", "mock": False, "streamed": True}
+            else:
+                try: r = await voice.stt(data, fname)
+                except Exception as e:
+                    log.warning("STT failed: %s", e); fallback.append(f"stt:{type(e).__name__}"); r = {"transcript": "", "language": "en-IN", "mock": True}
             lat["stt_ms"] = ms()
             text = r["transcript"] or text_hint or ("Hi, are you free for a quick call this week?" if r["mock"] else "")
             if not text: yield ev({"type": "done", "reply": "", "fallback": fallback or ["stt:empty"], "latency": lat}); return
@@ -920,7 +1054,7 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
             emb = p.voice_embedding if p.voice_embedding and "mock" not in p.voice_embedding else ""
             out = asyncio.Queue(); sentences_q = asyncio.Queue()
             async def tts_worker():
-                seq = 0; mock = not config.GNANI_API_KEY
+                seq = 0; mock = not config.voice_ready()
                 while (sent := await sentences_q.get()) is not None:
                     key = None
                     if isinstance(sent, tuple):  # cached filler: same text every time, so pay for it once
@@ -981,6 +1115,131 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
         finally:
             s.close()
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+# ---------------- Sarvam feature layer ----------------
+# Three additive features on top of the turn pipeline:
+#   1. voice-first persona creation   (Saaras + 105B + instant voice cloning + Bulbul)
+#   2. Sarvam Vision document intake  (scans, handwriting, Indic PDFs)
+#   3. the owner's voice debrief      (105B memo spoken in the owner's cloned voice)
+
+def _unique_handle(s, wanted: str) -> str:
+    base = re.sub(r"[^a-z0-9-]", "", (wanted or "").lower())[:24] or "my-saya"
+    if len(base) < 3: base = (base + "-saya")[:24]
+    candidate, n = base, 1
+    while s.scalar(select(Persona).where(Persona.handle == candidate)):
+        n += 1; candidate = f"{base[:20]}-{n}"
+    return candidate
+
+def _maybe_rename(s, p, wanted: str, locked: bool) -> None:
+    """A brand-new persona starts on a placeholder handle; the extracted name replaces it
+    once the profile is known, unless the owner typed a handle or the name is taken."""
+    if locked or not (p.handle or "").startswith("my-saya"):
+        return
+    candidate = re.sub(r"[^a-z0-9-]", "", (wanted or "").lower())[:24]
+    if len(candidate) < 3 or s.scalar(select(Persona).where(Persona.handle == candidate)):
+        return
+    p.handle = candidate
+    s.commit()
+
+
+@app.post("/api/personas/voice-first")
+async def create_from_voice(audio: UploadFile = File(...), handle: str = Form(""), language_hint: str = Form(""),
+                            text_hint: str = Form(""), o=Depends(current_owner), s=Depends(db)):
+    """Create a persona from one spoken introduction: transcript -> profile -> cloned voice -> greeting."""
+    if not sarvam_ai.available(): raise HTTPException(503, "Sarvam is not configured (SARVAM_API_KEY).")
+    data = await read_capped(audio, config.MAX_AUDIO_BYTES)
+    p = Persona(owner_id=o.id, handle=_unique_handle(s, handle), name="")
+    s.add(p); s.flush()
+    try:
+        out = await voice_first.build(s, p, data, safe_name(audio.filename or "intro.wav"), reindex_profile,
+                                      language_hint, text_hint)
+    except ValueError as e:
+        s.rollback(); raise HTTPException(422, str(e))
+    except sarvam_ai.SarvamError as e:
+        s.rollback(); raise HTTPException(502, f"Sarvam: {e}")
+    _maybe_rename(s, p, out["fields"].get("handle", ""), locked=bool(handle))
+    out["persona"] = p.to_dict()
+    out["url"] = f"/p/{p.handle}"
+    return out
+
+@app.post("/api/personas/{pid}/voice-first")
+async def rebuild_from_voice(pid: str, audio: UploadFile = File(...), language_hint: str = Form(""),
+                             text_hint: str = Form(""), o=Depends(current_owner), s=Depends(db)):
+    """Same pipeline, applied to an existing persona: say who you are again and it rewrites the profile."""
+    p = owned(s, pid, o)
+    if not sarvam_ai.available(): raise HTTPException(503, "Sarvam is not configured (SARVAM_API_KEY).")
+    data = await read_capped(audio, config.MAX_AUDIO_BYTES)
+    try:
+        out = await voice_first.build(s, p, data, safe_name(audio.filename or "intro.wav"), reindex_profile,
+                                      language_hint, text_hint)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except sarvam_ai.SarvamError as e:
+        raise HTTPException(502, f"Sarvam: {e}")
+    out["url"] = f"/p/{p.handle}"
+    return out
+
+@app.get("/api/personas/{pid}/voice/preview-sarvam")
+def voice_preview_sarvam(pid: str, o=Depends(current_owner), s=Depends(db)):
+    """The greeting Bulbul spoke in the cloned voice when the persona was created."""
+    from fastapi.responses import Response
+    p = owned(s, pid, o)
+    key = f"personas/{p.id}/voice-preview-sarvam.wav"
+    ref = f"object://{key}" if config.OBJECT_STORAGE_ENABLED else str(config.UPLOAD_DIR / key)
+    if not storage.exists(ref): raise HTTPException(404, "no preview yet")
+    return Response(storage.get(ref), media_type="audio/wav", headers={"Cache-Control": "private, max-age=300"})
+
+@app.post("/api/personas/{pid}/docs/scan")
+async def upload_scan(pid: str, file: UploadFile = File(...), language: str = Form(""), content_type: str = Form(""),
+                      o=Depends(current_owner), s=Depends(db)):
+    """Index a scanned, handwritten or Indic-script document through Sarvam Vision."""
+    p = owned(s, pid, o)
+    data = await read_capped(file, config.MAX_DOC_BYTES)
+    try:
+        return await vision_docs.ingest(s, p, data, safe_name(file.filename or "scan.pdf"),
+                                        file.content_type or "application/octet-stream",
+                                        language=language, doc_content_type=content_type)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except sarvam_ai.SarvamError as e:
+        raise HTTPException(502, f"Sarvam: {e}")
+
+@app.post("/api/conversations/{cid}/debrief")
+async def make_debrief(cid: str, o=Depends(current_owner), s=Depends(db)):
+    """Write and speak the owner's voice memo for this conversation."""
+    c = s.get(Conversation, cid)
+    if not c: raise HTTPException(404)
+    p = owned(s, c.persona_id, o)
+    if not sarvam_ai.available(): raise HTTPException(503, "Sarvam is not configured (SARVAM_API_KEY).")
+    try:
+        out = await debrief.build(p, c)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except sarvam_ai.SarvamError as e:
+        raise HTTPException(502, f"Sarvam: {e}")
+    c.summary = out["text"][:1000]  # saved even when speech failed, so the memo is never lost
+    s.commit()
+    out.pop("audio_path", None)
+    out["audio_url"] = f"/api/conversations/{cid}/debrief/audio" if out.get("audio") else None
+    return out
+
+@app.get("/api/conversations/{cid}/debrief")
+def get_debrief(cid: str, o=Depends(current_owner), s=Depends(db)):
+    c = s.get(Conversation, cid)
+    if not c: raise HTTPException(404)
+    p = owned(s, c.persona_id, o)
+    if not debrief.stored(p, c): raise HTTPException(404, "no debrief yet")
+    return {"text": c.summary, "audio_url": f"/api/conversations/{cid}/debrief/audio"}
+
+@app.get("/api/conversations/{cid}/debrief/audio")
+def debrief_audio(cid: str, o=Depends(current_owner), s=Depends(db)):
+    from fastapi.responses import Response
+    c = s.get(Conversation, cid)
+    if not c: raise HTTPException(404)
+    p = owned(s, c.persona_id, o)
+    path = debrief.audio_path(p, c)
+    if not storage.exists(path): raise HTTPException(404, "no debrief yet")
+    return Response(storage.get(path), media_type="audio/wav", headers={"Cache-Control": "private, max-age=300"})
 
 # ---------------- dashboard ----------------
 @app.get("/api/personas/{pid}/overview")

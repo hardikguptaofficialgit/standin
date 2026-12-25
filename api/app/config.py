@@ -39,7 +39,53 @@ OPENROUTER_API_KEY = _secret("OPENROUTER_API_KEY")
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
 # Ordered fastest-first for visitor turns. Keep this configurable so a provider
 # can be promoted without changing application code or secrets.
-LLM_PROVIDER_ORDER = [x.strip().lower() for x in os.getenv("LLM_PROVIDER_ORDER", "meta,groq,nvidia,openrouter").split(",") if x.strip()]
+LLM_PROVIDER_ORDER = [x.strip().lower() for x in os.getenv("LLM_PROVIDER_ORDER", "sarvam,meta,groq,nvidia,openrouter").split(",") if x.strip()]
+# ---- Sarvam (default voice provider) ----
+def _secret_file(name: str, default_path: str) -> str:
+    """Read a secret from the environment, or from a private file the vault wrote.
+    The value is never logged or echoed."""
+    v = os.getenv(name, "").strip()
+    if v: return v
+    p = Path(os.getenv(name + "_FILE", "").strip() or default_path)
+    try:
+        return p.read_text().strip() if p.exists() else ""
+    except Exception:
+        return ""
+
+SARVAM_API_KEY_FILE = os.getenv("SARVAM_API_KEY_FILE", str(Path.home() / ".secrets" / "sarvam_api_key"))
+SARVAM_API_KEY = _secret_file("SARVAM_API_KEY", SARVAM_API_KEY_FILE)
+SARVAM_BASE = os.getenv("SARVAM_BASE_URL", "https://api.sarvam.ai").rstrip("/")
+SARVAM_WS = os.getenv("SARVAM_WS_URL", "wss://api.sarvam.ai/text-to-speech/ws")
+SARVAM_STT_WS = os.getenv("SARVAM_STT_WS_URL", "wss://api.sarvam.ai/speech-to-text-realtime/ws")
+SARVAM_STT_RATE = int(os.getenv("SARVAM_STT_SAMPLE_RATE", "16000"))
+SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
+SARVAM_STT_MODE = os.getenv("SARVAM_STT_MODE", "codemix")
+SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
+SARVAM_DEFAULT_SPEAKER = os.getenv("SARVAM_DEFAULT_SPEAKER", "kavya_hi_conversational")
+SARVAM_TTS_SAMPLE_RATE = int(os.getenv("SARVAM_TTS_SAMPLE_RATE", "24000"))
+SARVAM_CHAT_MODEL = os.getenv("SARVAM_CHAT_MODEL", "sarvam-105b")
+SARVAM_VOICE_MODEL = os.getenv("SARVAM_VOICE_MODEL", "sarvam-105b-conversations")
+# A 105B MoE needs more headroom than the Groq/NVIDIA providers this chain was tuned for.
+SARVAM_FAST_MODEL = os.getenv("SARVAM_FAST_MODEL", "sarvam-105b-conversations")
+SARVAM_TIMEOUT_SECONDS = float(os.getenv("SARVAM_TIMEOUT_SECONDS", "5"))
+SARVAM_DEEP_TIMEOUT_SECONDS = float(os.getenv("SARVAM_DEEP_TIMEOUT_SECONDS", "12"))
+VOICE_PROVIDER = (os.getenv("VOICE_PROVIDER", "").strip().lower()
+                  or ("sarvam" if SARVAM_API_KEY else "gnani"))
+
+def voice_ready() -> bool:
+    return bool(SARVAM_API_KEY if VOICE_PROVIDER == "sarvam" else GNANI_API_KEY)
+
+def sarvam_status() -> dict:
+    """Say out loud whether Sarvam is wired, so a fresh clone cannot quietly demo in mock."""
+    if SARVAM_API_KEY:
+        return {"sarvam": "configured", "sarvam_source": "env" if os.getenv("SARVAM_API_KEY") else SARVAM_API_KEY_FILE}
+    return {
+        "sarvam": "UNCONFIGURED",
+        "warning": ("SARVAM IS UNCONFIGURED: speech, voice cloning and the Sarvam feature layer are "
+                    "running MOCK. Set SARVAM_API_KEY, or put the key in SARVAM_API_KEY_FILE "
+                    f"(currently {SARVAM_API_KEY_FILE}, which does not exist or is empty)."),
+    }
+
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = _secret("GOOGLE_CLIENT_SECRET")
 WEB_ORIGIN = os.getenv("WEB_ORIGIN", "http://localhost:3100")
@@ -56,11 +102,14 @@ if any((OBJECT_STORAGE_ENDPOINT, OBJECT_STORAGE_ACCESS_KEY_ID, OBJECT_STORAGE_SE
     raise RuntimeError("Set the object storage endpoint, access key, secret key, and bucket together.")
 
 def modes():
-    configured = {"meta": META_API_KEY, "groq": GROQ_API_KEY, "nvidia": NVIDIA_API_KEY, "openrouter": OPENROUTER_API_KEY}
+    configured = {"sarvam": SARVAM_API_KEY, "meta": META_API_KEY, "groq": GROQ_API_KEY,
+                  "nvidia": NVIDIA_API_KEY, "openrouter": OPENROUTER_API_KEY}
     primary = next((name for name in LLM_PROVIDER_ORDER if configured.get(name)), "mock")
     return {
         "llm": primary,
-        "voice": "gnani" if GNANI_API_KEY else "mock",
+        "voice": VOICE_PROVIDER if voice_ready() else "mock",
+        "voice_provider": VOICE_PROVIDER,
+        "sarvam_features": "on" if SARVAM_API_KEY else "mock",
         "calendar": "google" if GOOGLE_CLIENT_ID else "mock",
         "google_login": bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET),
         "dev_login": ALLOW_DEV_LOGIN,
@@ -76,3 +125,16 @@ SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
 DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "2"))
 DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "2"))
 CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", WEB_ORIGIN).split(",") if o.strip()]
+
+# --- Sarvam feature layer (voice-first creation, Sarvam Vision intake, voice debrief) ---
+# Kept separate from the speech pipeline settings so the voice port and these features can
+# be enabled or debugged independently.
+# Key from the environment, or from the private file the vault wrote (see _secret_file above).
+SARVAM_API_KEY = _secret_file("SARVAM_API_KEY", SARVAM_API_KEY_FILE)
+SARVAM_BASE = os.getenv("SARVAM_BASE_URL", "https://api.sarvam.ai").rstrip("/")
+SARVAM_STT_MODEL = os.getenv("SARVAM_STT_MODEL", "saaras:v4")
+SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
+SARVAM_TTS_SPEAKER = os.getenv("SARVAM_TTS_SPEAKER", "kavya_hi_conversational")
+SARVAM_TTS_FALLBACK_SPEAKER = os.getenv("SARVAM_TTS_FALLBACK_SPEAKER", "kavya_hi_conversational")
+SARVAM_LLM_MODEL = os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")
+SARVAM_TIMEOUT = float(os.getenv("SARVAM_TIMEOUT", "30"))

@@ -1,8 +1,116 @@
-"""Gnani (vachana.ai) voice: Prisma v3 STT, Timbre TTS, voice-clone embeddings. Mock mode when GNANI_API_KEY is unset."""
+"""Voice providers.
+
+Sarvam is the default: Saaras v4 speech to text (codemix), Bulbul v4 Flash text to speech
+(batch and WebSocket streaming), instant voice cloning with a stock-speaker fallback.
+The legacy Gnani (vachana.ai) path stays behind VOICE_PROVIDER=gnani, and both fall back to a
+mock tone when no key is configured.
+"""
 import io, base64, json, math, re, struct, wave, time, asyncio, httpx, logging
 from . import config
 log = logging.getLogger("voice")
+
+def provider():
+    return config.VOICE_PROVIDER
+
+def ready():
+    return config.voice_ready()
+
 H = lambda: {"X-API-Key-ID": config.GNANI_API_KEY}
+
+# ---------------- Sarvam (default) ----------------
+def _sh():
+    return {"api-subscription-key": config.SARVAM_API_KEY}
+
+# Bulbul v4 Flash voices are language-tagged personas. Only the ones confirmed to exist are
+# listed; anything else uses the default speaker, so a turn never fails on voice selection.
+SPEAKERS = {"hi-IN": "kavya_hi_conversational", "en-IN": "ishita_en_customer",
+            "bn-IN": "roopa_bn_conversational", "as-IN": "kangkana_as_conversational"}
+
+def speaker_for(language):
+    return SPEAKERS.get(language or "", config.SARVAM_DEFAULT_SPEAKER)
+
+async def sarvam_stt(audio: bytes, filename="audio.wav"):
+    """Saaras v4 REST in codemix mode: English words stay Latin, Indic words in native script.
+    REST takes clips of 30 s or less, so long takes are split and sent in parallel."""
+    parts = _split_wav(audio)
+    async with httpx.AsyncClient(timeout=45) as c:
+        async def one(part):
+            r = await retry(lambda: c.post(f"{config.SARVAM_BASE}/speech-to-text", headers=_sh(),
+                files={"file": (filename, part, "audio/wav")},
+                data={"model": config.SARVAM_STT_MODEL, "mode": config.SARVAM_STT_MODE}))
+            return r.json()
+        js = await asyncio.gather(*(one(p) for p in parts))
+    lang = next((j.get("language_code") for j in js if j.get("language_code")), "en-IN")
+    return {"transcript": " ".join(j.get("transcript", "") for j in js).strip(),
+            "language": lang, "mock": False, "chunks": len(parts)}
+
+async def sarvam_tts(text: str, language="hi-IN", voice_id: str = ""):
+    """Batch synthesis, returns WAV bytes. A cloned voice goes through /voices/clone; anything
+    that fails there falls back to a stock Bulbul speaker so the turn still speaks."""
+    language = {"hinglish": "hi-IN"}.get(language, language) or "hi-IN"
+    async with httpx.AsyncClient(timeout=45) as c:
+        if voice_id:
+            try:
+                # /voices/clone takes multipart/form-data, not JSON.
+                form = {k: (None, v) for k, v in {
+                    "voice_id": voice_id, "text": text, "language_code": language,
+                    "output_audio_codec": "wav",
+                    "speech_sample_rate": str(config.SARVAM_TTS_SAMPLE_RATE)}.items()}
+                r = await retry(lambda: c.post(f"{config.SARVAM_BASE}/voices/clone", headers=_sh(), files=form))
+                js = r.json()
+                audio = js.get("audio_b64") or js.get("audio")
+                if audio: return base64.b64decode(audio), False
+                log.warning("voice clone synthesis returned no audio; using the stock speaker")
+            except Exception as e:
+                log.warning("voice clone synthesis failed (%s); using the stock speaker", type(e).__name__)
+        body = {"text": text, "target_language_code": language, "model": config.SARVAM_TTS_MODEL,
+                "speaker": speaker_for(language), "speech_sample_rate": config.SARVAM_TTS_SAMPLE_RATE,
+                "output_audio_codec": "wav"}
+        r = await retry(lambda: c.post(f"{config.SARVAM_BASE}/text-to-speech", headers=_sh(), json=body))
+        return base64.b64decode(r.json()["audios"][0]), False
+
+async def sarvam_tts_stream(text: str, language="hi-IN", voice_id: str = ""):
+    """Bulbul over the WebSocket streaming API: config, then text, then flush, yielding raw
+    16-bit mono PCM at STREAM_RATE so the browser can play the first chunk immediately."""
+    import websockets
+    language = {"hinglish": "hi-IN"}.get(language, language) or "hi-IN"
+    url = f"{config.SARVAM_WS}?model={config.SARVAM_TTS_MODEL}&send_completion_event=true"
+    async with websockets.connect(url, additional_headers=_sh(), open_timeout=15, close_timeout=5) as ws:
+        await ws.send(json.dumps({"type": "config", "data": {
+            "language_code": language, "speaker": speaker_for(language),
+            "speech_sample_rate": config.SARVAM_TTS_SAMPLE_RATE,
+            "output_audio_codec": "linear16", "min_buffer_size": 30}}))
+        await ws.send(json.dumps({"type": "text", "data": {"text": text}}))
+        await ws.send(json.dumps({"type": "flush"}))
+        while True:
+            raw = await asyncio.wait_for(ws.recv(), timeout=30)
+            msg = json.loads(raw)
+            if msg.get("type") == "audio":
+                audio = (msg.get("data") or {}).get("audio")
+                if audio:
+                    chunk = base64.b64decode(audio)
+                    if chunk[:4] == b"RIFF": chunk = chunk[44:]
+                    yield chunk
+            elif msg.get("type") == "event":
+                if (msg.get("data") or {}).get("event_type") == "final": return
+            elif msg.get("type") == "error":
+                raise RuntimeError(json.dumps(msg.get("data"))[:200])
+
+async def sarvam_clone_voice(audio: bytes, filename="sample.wav", name="saya-voice"):
+    """Instant voice cloning (beta). Returns a JSON blob holding a voice_id; raises so the caller
+    can keep the stock speaker instead."""
+    async with httpx.AsyncClient(timeout=90) as c:
+        r = await c.post(f"{config.SARVAM_BASE}/voices/create", headers=_sh(),
+                         files={"file": (filename, audio, "audio/wav")},
+                         data={"name": name[:40], "language": "hi-IN"})
+    if r.status_code not in (200, 201):
+        log.error("Sarvam voice clone error %s", r.status_code)
+        raise RuntimeError(f"Sarvam voice clone error ({r.status_code})")
+    js = r.json()
+    vid = js.get("voice_id") or (js.get("data") or {}).get("voice_id")
+    if not vid: raise RuntimeError("Sarvam voice clone returned no voice_id")
+    # Shared contract with the voice-first flow: provider, kind, voice_id, language.
+    return json.dumps({"provider": "sarvam", "kind": "voice_clone", "voice_id": vid, "language": "hi-IN"})
 
 # Voices are model-specific (a v2.5 voice sent to v3.0 is a 400). v3.0 voices speak all 10 languages.
 V25_VOICES = {"hi-IN": "Nalini", "en-IN": "Kaveri", "ta-IN": "Asmita", "te-IN": "Suhana", "kn-IN": "Saanvi", "bn-IN": "Kirra", "ml-IN": "Reshma", "mr-IN": "Zahira", "gu-IN": "Falak", "pa-IN": "Mehuli"}
@@ -30,7 +138,7 @@ def _split_wav(data: bytes, max_s=29):
         o.writeframes(frames[i:i + step]); o.close(); out.append(b.getvalue())
     return out
 
-async def stt(audio: bytes, filename="audio.wav"):
+async def gnani_stt(audio: bytes, filename="audio.wav"):
     if not config.GNANI_API_KEY:
         return {"transcript": "", "language": "en-IN", "mock": True}
     parts = _split_wav(audio)  # REST accepts <=30 s, so long takes are cut and sent in parallel
@@ -88,7 +196,7 @@ async def speak(text, language, embedding=""):
         log.warning("TTS failed, falling back: %s", e)
         return [_mock_wav(text)], True, f"tts:{type(e).__name__}", round((time.perf_counter() - t0) * 1000)
 
-async def tts(text: str, language="hi-IN", speaker_embedding: str = ""):
+async def gnani_tts(text: str, language="hi-IN", speaker_embedding: str = ""):
     if not config.GNANI_API_KEY:
         return _mock_wav(text), True
     language = {"hinglish": "hi-IN"}.get(language, language)  # Gnani has no separate Hinglish code
@@ -101,7 +209,7 @@ async def tts(text: str, language="hi-IN", speaker_embedding: str = ""):
         r = await retry(lambda: c.post(f"{config.GNANI_BASE}/api/v1/tts/inference", headers=H(), json=body))
     return r.content, False
 
-async def clone_embedding(audio: bytes, filename="sample.wav"):
+async def gnani_clone_embedding(audio: bytes, filename="sample.wav"):
     if not config.GNANI_API_KEY:
         return json.dumps({"embedding": "mock", "shape": [1, 768], "dtype": "torch.bfloat16"})
     async with httpx.AsyncClient(timeout=90) as c:
@@ -139,7 +247,7 @@ def _mock_wav(text: str):
 
 STREAM_RATE = 24000
 
-async def tts_stream(text: str, language="hi-IN", speaker_embedding: str = ""):
+async def gnani_tts_stream(text: str, language="hi-IN", speaker_embedding: str = ""):
     """Timbre SSE: yields raw 16-bit mono PCM at STREAM_RATE as chunks are generated, so the
     browser can start playing well before the sentence is fully synthesized."""
     if not config.GNANI_API_KEY:
@@ -173,3 +281,45 @@ async def tts_stream(text: str, language="hi-IN", speaker_embedding: str = ""):
         except httpx.HTTPStatusError as e:
             if got or attempt == 2 or e.response.status_code not in (429,) and e.response.status_code < 500: raise
             await asyncio.sleep(0.8 * (attempt + 1))
+
+
+# ---------------- dispatchers: same signatures the API layer already calls ----------------
+def _voice_id(embedding: str) -> str:
+    """A cloned voice is stored in personas.voice_embedding as JSON:
+    {"provider":"sarvam","kind":"voice_clone","voice_id":"svc-...","language":"hi-IN"}.
+    Branch on provider so a clone written by another flow still works here, and so a legacy
+    Gnani embedding (768 floats) is never mistaken for one."""
+    if not embedding or "mock" in embedding: return ""
+    try:
+        js = json.loads(embedding)
+    except Exception:
+        return ""
+    if not isinstance(js, dict): return ""
+    if js.get("provider") and js.get("provider") != "sarvam": return ""
+    return js.get("voice_id", "")
+
+async def stt(audio: bytes, filename="audio.wav"):
+    if provider() == "sarvam":
+        if not config.SARVAM_API_KEY: return {"transcript": "", "language": "en-IN", "mock": True}
+        return await sarvam_stt(audio, filename)
+    return await gnani_stt(audio, filename)
+
+async def tts(text: str, language="hi-IN", speaker_embedding: str = ""):
+    if provider() == "sarvam":
+        if not config.SARVAM_API_KEY: return _mock_wav(text), True
+        return await sarvam_tts(text, language, _voice_id(speaker_embedding))
+    return await gnani_tts(text, language, speaker_embedding)
+
+async def tts_stream(text: str, language="hi-IN", speaker_embedding: str = ""):
+    if provider() == "sarvam":
+        if not config.SARVAM_API_KEY:
+            w = wave.open(io.BytesIO(_mock_wav(text))); yield w.readframes(w.getnframes()); return
+        async for chunk in sarvam_tts_stream(text, language, _voice_id(speaker_embedding)): yield chunk
+        return
+    async for chunk in gnani_tts_stream(text, language, speaker_embedding): yield chunk
+
+async def clone_embedding(audio: bytes, filename="sample.wav", name="saya-voice"):
+    if provider() == "sarvam":
+        if not config.SARVAM_API_KEY: return json.dumps({"voice_id": "mock"})
+        return await sarvam_clone_voice(audio, filename, name)
+    return await gnani_clone_embedding(audio, filename)
