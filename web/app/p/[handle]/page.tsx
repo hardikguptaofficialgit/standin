@@ -590,6 +590,15 @@ export default function PublicPersona() {
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{linkLabel(l)}</span><ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
               </a>))}
           </div>}
+          {p.faqs?.[0]?.a && <div className="glass p-4">
+            <div className="eyebrow mb-2">A real answer</div>
+            <p className="text-[12.5px] font-medium leading-snug text-ink">&ldquo;{p.faqs[0].q}&rdquo;</p>
+            <p className="mt-1 line-clamp-5 text-[13px] leading-relaxed text-ink-soft">{p.faqs[0].a}</p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <button onClick={() => { setMode("chat"); send(p.faqs[0].q); }} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-canvas">Ask it yourself</button>
+              {p.has_voice && <button onClick={() => setMode("voice")} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12px] font-medium"><AudioLines size={12} />Talk instead</button>}
+            </div>
+          </div>}
           {p.faqs.length > 0 && mode !== "voice" && <div className="glass p-4"><div className="eyebrow mb-2">Ask me</div>
             <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{p.faqs.slice(0, 4).map((f) => <button key={f.q} onClick={() => { setMode("chat"); send(f.q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{f.q}</button>)}</div></div>}
         </aside>
