@@ -61,7 +61,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
     <StudioCtx.Provider value={{ me, setMe, reloadMe, persona, reload, ov, loadOv, toast, dirty, setDirty }}>
       <Backdrop />
       <div className="flex min-h-screen text-[14px]">
-        <aside className={clsx("glass sticky top-0 hidden h-screen shrink-0 flex-col border-r border-rule p-2.5 md:flex", collapsed ? "w-[60px]" : "w-[216px]")} style={{ borderRadius: 0 }}>
+        <aside className={clsx("glass sticky top-0 hidden h-screen shrink-0 flex-col border-r border-rule p-2 md:flex", collapsed ? "w-[56px]" : "w-[200px]")} style={{ borderRadius: 0 }}>
           <div className="flex h-10 items-center justify-between px-1.5">
             {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">Saya</span></Link>}
             <button aria-label="Toggle sidebar" onClick={() => { setCollapsed(!collapsed); localStorage.setItem("saya_sidebar", collapsed ? "0" : "1"); }} className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-white/70"><SidebarSimple size={17} /></button>
@@ -72,7 +72,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                 {!collapsed && <div className="px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mute">{group}</div>}
                 {NAV.filter((item) => item.group === group).map(({ href, label, I }) => (
                   <Link key={href} href={href} onClick={guard} title={collapsed ? label : undefined} aria-current={active(href) ? "page" : undefined}
-                    className={clsx("flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors", active(href) ? "clay-sm bg-white font-medium text-ink" : "text-ink-soft hover:bg-white/60 hover:text-ink")}>
+                    className={clsx("flex h-7 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors", active(href) ? "clay-sm bg-white font-medium text-ink" : "text-ink-soft hover:bg-white/60 hover:text-ink")}>
                     <I size={17} weight={active(href) ? "fill" : "regular"} />{!collapsed && label}
                   </Link>))}
               </div>))}

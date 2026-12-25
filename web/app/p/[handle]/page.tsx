@@ -428,15 +428,15 @@ export default function PublicPersona() {
   }
   const modeContent = mode === "book" ? <BookPanel handle={handle} first={first} conversationId={cid} />
     : mode === "voice" ? (
-      <div data-lenis-prevent="true" className="saya-scrollbar flex min-h-0 flex-1 items-center overflow-y-auto overscroll-contain bg-paper-2/30 p-3 [touch-action:pan-y] md:p-6" onWheel={(event) => event.stopPropagation()}>
-        <div className="glass mx-auto my-auto flex w-full max-w-[600px] flex-col rounded-[30px] p-5 md:p-7">
+      <div data-lenis-prevent="true" className="saya-scrollbar flex min-h-0 flex-1 items-start overflow-y-auto overscroll-contain bg-paper-2/30 p-3 [touch-action:pan-y] md:p-5" onWheel={(event) => event.stopPropagation()}>
+        <div className="glass mx-auto flex w-full max-w-[760px] flex-col rounded-[30px] p-4 md:p-6">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-mute">Live voice</span>
             <span className="text-[11.5px] text-ink-mute">{lang ? `Hearing ${LANG[lang] || lang}` : `Speaks ${spokenList}`}</span>
           </div>
 
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-4">
-            <Orb size={150} state={orb} level={level} color={orbFill} deep={accent.deep} initials={initials} image={avatarImage || undefined} />
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-2">
+            <Orb size={136} state={orb} level={level} color={orbFill} deep={accent.deep} initials={initials} image={avatarImage || undefined} />
             <div className="text-center">
               <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}'s Saya`, listening: "Listening", thinking: "Thinking", speaking: `${first}'s Saya is speaking` }[orb]}</div>
               <div className="mx-auto mt-1 max-w-[330px] text-[12.5px] leading-relaxed text-ink-soft">
@@ -563,7 +563,7 @@ export default function PublicPersona() {
           </span>
         </div>
       </div>
-      <div className="reveal mx-auto grid w-[min(1040px,calc(100%-2rem))] gap-4 pt-5 lg:h-[calc(100dvh-3rem)] lg:min-h-0 lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden">
+      <div className="reveal mx-auto grid w-[min(1320px,calc(100%-1.5rem))] gap-3 pt-3 lg:h-[calc(100dvh-3rem)] lg:min-h-0 lg:grid-cols-[296px_minmax(0,1fr)] lg:overflow-hidden">
         <aside data-lenis-prevent="true" className="saya-scrollbar space-y-3 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           <div className="glass p-5">
             <div className="flex items-center gap-3">
@@ -605,8 +605,10 @@ export default function PublicPersona() {
                 </button>
               ))}
             </div>
+            {/* The sidebar carries the booking button from lg up. Below that it is off screen, so this
+                one appears instead. Never both at once. */}
             <button onClick={() => setMode("book")} aria-pressed={mode === "book"}
-              className={`ml-1.5 flex h-7 items-center gap-1.5 rounded-[10px] px-3 text-[12.5px] font-medium transition-colors ${mode === "book" ? "bg-ink text-canvas" : "hairline bg-white/70 text-ink hover:bg-white"}`}>
+              className={`ml-1.5 flex h-7 items-center gap-1.5 rounded-[10px] px-3 text-[12.5px] font-medium transition-colors lg:hidden ${mode === "book" ? "bg-ink text-canvas" : "hairline bg-white/70 text-ink hover:bg-white"}`}>
               <CalendarCheck size={13} />Book a call
             </button>
           </div>
