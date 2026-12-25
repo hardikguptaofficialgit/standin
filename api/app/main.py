@@ -583,7 +583,42 @@ Knowledge:
 {k}"""
 
 MEET_WORDS = ("meet", "meeting", "call", "slot", "available", "availability", "book", "schedule",
-              "milna", "milte", "baat", "time hai", "free", "kal", "aaj", "parso", "shaam", "subah", "baje")
+              "milna", "milte", "baat", "time hai", "free", "kal", "aaj", "parso", "shaam", "subah", "baje",
+              "kab", "samay", "vaqt", "appointment", "mil sakte", "free ho", "khali", "slot hai", "reschedule")
+
+# A reply may only name a time, a slot or a day when check_availability answered in the same turn.
+# This pattern is deliberately broad: a false positive costs one "let me check", a false negative
+# puts an invented appointment in front of a caller.
+TIME_CLAIM = re.compile(
+    r"(\d{1,2}([:.]\d{2})?\s*(am|pm|baje|बजे|o'?clock))"
+    r"|(\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|tonight)\b)"
+    r"|(\b(somvar|mangalvar|budhvar|guruvar|shukravar|shanivar|ravivar|kal|aaj|parso)\b)"
+    r"|(\b(सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|कल|आज|परसों)\b)",
+    re.I)
+
+CHECK_FIRST = {
+    "hinglish": "Ek second, pehle calendar check kar leta hoon.",
+    "hi-IN": "एक सेकंड, पहले कैलेंडर देख लेता हूँ।",
+    "en-IN": "Let me check the calendar first.",
+    "ta-IN": "ஒரு நிமிடம், காலெண்டரைப் பார்க்கிறேன்.",
+    "te-IN": "ఒక్క క్షణం, క్యాలెండర్ చూస్తున్నాను.",
+    "kn-IN": "ಒಂದು ಕ್ಷಣ, ಕ್ಯಾಲೆಂಡರ್ ನೋಡುತ್ತಿದ್ದೇನೆ.",
+    "bn-IN": "এক সেকেন্ড, ক্যালেন্ডার দেখছি।",
+}
+
+
+def no_unchecked_calendar_facts(reply: str, tools, language: str) -> str:
+    """Never let a reply state a calendar fact the turn did not look up.
+
+    The models do invent "I have a free 30-minute slot on Monday at 12:15" without calling the
+    calendar. On the spoken path there is no chance to correct it, so a reply that names a day or
+    a time with no check_availability behind it is replaced by a sentence that says it is checking.
+    """
+    if not reply or any(t.get("name") == "check_availability" for t in (tools or [])):
+        return reply
+    if not TIME_CLAIM.search(reply):
+        return reply
+    return CHECK_FIRST.get(language, CHECK_FIRST["en-IN"])
 
 def wants_meeting(text: str) -> bool:
     """A visitor asking about time or a call should reach the calendar tools rather than a guess.
@@ -838,6 +873,8 @@ async def handle_turn(s, p, conv, text, voice_mode=False):
     reply, tools, provider, sources = await agent_reply(s, p, conv, text, voice_mode)
     log.info("chat_stage=agent_reply latency_ms=%s provider=%s", round((time.perf_counter() - turn_started) * 1000), provider)
     reply = repair_slots(tidy(plain(reply), voice=voice_mode), tools)
+    if voice_mode:
+        reply = no_unchecked_calendar_facts(reply, tools, conv.language)
     if reply and conv.language in LANG_NAMES and not matches_lang(reply, conv.language):
         reply = repair_slots(tidy(plain(await rewrite_lang(reply, conv.language) or reply), voice=voice_mode), tools)
     persona_message = Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": tools, "provider": provider, "sources": sources})); s.add(persona_message)
@@ -1281,6 +1318,32 @@ def voice_preview_sarvam(pid: str, o=Depends(current_owner), s=Depends(db)):
     ref = f"object://{key}" if config.OBJECT_STORAGE_ENABLED else str(config.UPLOAD_DIR / key)
     if not storage.exists(ref): raise HTTPException(404, "no preview yet")
     return Response(storage.get(ref), media_type="audio/wav", headers={"Cache-Control": "private, max-age=300"})
+
+@app.get("/api/personas/{pid}/docs/insight")
+def knowledge_insight(pid: str, o=Depends(current_owner), s=Depends(db)):
+    """What the Saya actually read: per document, which engine read it, how much came back, and a
+    preview of the text. Documents read locally are marked for a second look instead of being
+    presented as if Sarvam Vision had read them."""
+    p = owned(s, pid, o)
+    by_source = defaultdict(list)
+    for chunk in s.scalars(select(Chunk).where(Chunk.persona_id == p.id, Chunk.source.like("doc:%"))):
+        by_source[chunk.source[4:]].append(chunk.text)
+    assets = {a.original_name: a for a in s.scalars(select(DocumentAsset).where(DocumentAsset.persona_id == p.id))}
+    documents = []
+    for name, texts in by_source.items():
+        meta = vision_docs.read_meta(p, name)
+        preview = " ".join(texts)[:900]
+        documents.append({"name": name, "chunks": len(texts), "engine": meta.get("engine", "unknown"),
+                          "pages": meta.get("pages"), "needs_review": meta.get("needs_review", meta.get("engine") != "sarvam-vision"),
+                          "vision_error": meta.get("vision_error", ""), "read_at": meta.get("read_at", ""),
+                          "chars": meta.get("chars") or len(" ".join(texts)),
+                          "size_bytes": assets[name].size_bytes if name in assets else None,
+                          "preview": preview})
+    documents.sort(key=lambda d: (d["needs_review"] is False, d["name"]))
+    return {"documents": documents,
+            "summary": {"total": len(documents),
+                        "by_vision": sum(1 for d in documents if d["engine"] == "sarvam-vision"),
+                        "needs_review": sum(1 for d in documents if d["needs_review"])}}
 
 @app.post("/api/personas/{pid}/docs/scan")
 async def upload_scan(pid: str, file: UploadFile = File(...), language: str = Form(""), content_type: str = Form(""),

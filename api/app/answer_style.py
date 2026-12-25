@@ -18,7 +18,7 @@ HEDGES = (
 )
 # "I can pass your message to you" is the model talking to itself; the clause goes, the
 # offer that follows it stays.
-SELF_REFERRAL = re.compile(r"\bpass (?:your|a|the|this)?\s*(?:[\w-]+\s+){0,1}(?:to you(?:rself)?\s*)?(?:or|,)\s*", re.I)
+SELF_REFERRAL = re.compile(r"\bpass (?:your|a|the|this)?\s*(?:[\w-]+\s+){0,1}(?:(?:to you(?:rself)?)\s*(?:or|,)?|(?:or|,)|(?=[.!?\u0964]|$))\s*", re.I)
 # One offer of the call per reply is enough; a second ask adds nothing.
 OFFER = re.compile(r"(discovery call|free (?:30|thirty) minute)", re.I)
 # A sentence that only asks permission to look at the calendar, after the call was already offered.
@@ -57,6 +57,22 @@ def _shorten(text: str, limit: int) -> str:
     return " ".join(kept).strip()
 
 
+def _drop_self_referral(text: str) -> str:
+    """Remove "pass your message to you". A sentence that was only that clause goes entirely,
+    so the reply never ends up saying "I can ." A real recipient ("to Hardik") is left alone."""
+    kept = []
+    for sentence in _sentences(text):
+        cleaned = SELF_REFERRAL.sub("", sentence).strip(" ,;.")
+        if cleaned == sentence.strip():
+            kept.append(sentence)
+            continue
+        if len(re.findall(r"[^\W\d_]+", cleaned)) < 3 or re.fullmatch(r"(?i)i (?:can|could|will|would|am able to)(?: be happy to)?", cleaned):
+            continue
+        ending = sentence.rstrip()[-1:]
+        kept.append(cleaned + ending if ending in ".!?\u0964" else cleaned)
+    return " ".join(kept)
+
+
 def _one_offer(text: str) -> str:
     """Keep the first offer of a call. Later offers and repeat asks add nothing."""
     sentences = _sentences(text)
@@ -73,6 +89,7 @@ def _one_offer(text: str) -> str:
 
 
 def tidy(reply: str, voice: bool = False) -> str:
+    original = (reply or "").strip()
     text = _strip_markdown(reply or "").strip()
     if not text:
         return ""
@@ -90,10 +107,12 @@ def tidy(reply: str, voice: bool = False) -> str:
         if hedge in lowered:
             text = text[:lowered.index(hedge)] + text[lowered.index(hedge) + len(hedge):]
             break
-    text = SELF_REFERRAL.sub("", text)
+    text = _drop_self_referral(text)
     text = re.sub(r"\s+", " ", text).strip()
     text = _one_offer(text)
     if text and text[0].islower():
         text = text[0].upper() + text[1:]
-    text = _shorten(text, MAX_VOICE_CHARS if voice else MAX_CHAT_CHARS)
-    return text.strip()
+    text = _shorten(text, MAX_VOICE_CHARS if voice else MAX_CHAT_CHARS).strip()
+    # Purely subtractive: if nothing is left, hand back the original and let the app's own
+    # empty-answer path decide. This pass never writes a sentence of its own.
+    return text or original

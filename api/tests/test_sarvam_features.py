@@ -579,3 +579,36 @@ def test_the_varied_self_referring_clause_and_a_repeat_ask_are_dropped():
     assert "to you" not in out
     assert "book a free 30 minute discovery call" in out
     assert "Would you like me to check" not in out
+
+
+def test_a_bare_self_referring_sentence_goes_entirely():
+    from app.answer_style import tidy
+    assert tidy("I can pass your requirement to you.") == "I can pass your requirement to you."  # nothing left to say, so nothing is invented
+    out = tidy("I do not yet have details on Shopify. I can pass your requirement to you.")
+    assert out == "I do not yet have details on Shopify."
+
+
+def test_a_real_recipient_is_never_stripped():
+    from app.answer_style import tidy
+    out = tidy("I can pass your message to Hardik or book a free 30 minute discovery call to discuss it.")
+    assert "to Hardik" in out
+
+# ---- a reply may not state a calendar fact the turn never looked up ----------
+
+def test_a_slot_with_no_check_behind_it_is_replaced():
+    from app.main import no_unchecked_calendar_facts
+    out = no_unchecked_calendar_facts("I have a free 30-minute slot this Monday 28 December, 12:15 PM.", [], "en-IN")
+    assert out == "Let me check the calendar first."
+    assert "12:15" not in out and "Monday" not in out
+
+
+def test_a_slot_with_a_check_behind_it_is_kept():
+    from app.main import no_unchecked_calendar_facts
+    reply = "Monday 28 December, 12:15 PM is free."
+    assert no_unchecked_calendar_facts(reply, [{"name": "check_availability"}], "en-IN") == reply
+
+
+def test_an_answer_without_a_time_is_untouched():
+    from app.main import no_unchecked_calendar_facts
+    reply = "Freelance MVP builds start at 25,000 rupees per week."
+    assert no_unchecked_calendar_facts(reply, [], "en-IN") == reply

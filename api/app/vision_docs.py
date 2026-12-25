@@ -17,6 +17,18 @@ log = logging.getLogger("vision_docs")
 SCANNABLE = (".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")
 
 
+def meta_key(persona, filename: str) -> str:
+    return f"personas/{persona.id}/documents/{filename}.insight.json"
+
+
+def read_meta(persona, filename: str) -> dict:
+    try:
+        raw = storage.get(meta_key(persona, filename))
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        return {}
+
+
 def _pypdf_text(data: bytes) -> str:
     from pypdf import PdfReader
     try:
@@ -64,6 +76,14 @@ async def ingest(s, persona, data: bytes, filename: str, content_type: str, lang
         raise ValueError("Nothing indexable came back from that document.")
     object_path = storage.put(f"personas/{persona.id}/documents/{uuid.uuid4().hex}-{filename}", data,
                               content_type or "application/octet-stream")
+    meta = {"engine": result["engine"], "pages": result.get("pages"), "partial": bool(result.get("partial")),
+            "vision_error": result.get("error", ""), "chars": len(text), "chunks": len(chunks),
+            "needs_review": result["engine"] != "sarvam-vision" or bool(result.get("partial")),
+            "language": language or "", "read_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    try:
+        storage.put(meta_key(persona, filename), json.dumps(meta, ensure_ascii=False).encode(), "application/json")
+    except Exception:
+        log.exception("could not store document metadata for %s", filename)
     from .db import Chunk, DocumentAsset
     try:
         s.add(DocumentAsset(persona_id=persona.id, original_name=filename, object_path=object_path,

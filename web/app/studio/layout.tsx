@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, ReactNode } from "react";
 import clsx from "clsx";
-import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X } from "@phosphor-icons/react";
+import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen } from "@phosphor-icons/react";
 import { api, API } from "@/lib/api";
 import { useOwner } from "@/lib/useOwner";
 import { Backdrop, Mark, SayaLoader } from "@/components/ui";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/studio/persona", label: "Persona", I: UserCircle, group: "Your Saya" },
   { href: "/studio/voice", label: "Voice", I: Waveform, group: "Your Saya" },
   { href: "/studio/availability", label: "Availability", I: CalendarBlank, group: "Your Saya" },
+  { href: "/studio/knowledge", label: "Knowledge", I: BookOpen, group: "Your Saya" },
   { href: "/studio/bookings", label: "Bookings", I: CalendarCheck, group: "Visitors" },
   { href: "/studio/leads", label: "Leads", I: Users, group: "Visitors" },
   { href: "/studio/conversations", label: "Conversations", I: ChatCircle, group: "Visitors" },
