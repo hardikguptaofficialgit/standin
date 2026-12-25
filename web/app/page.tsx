@@ -93,7 +93,7 @@ function CallCard() {
   ["them", "Achha, kal 3 baje baat kar sakte hain?"],
 ];
   return (
-    <div className="glass p-2" style={{ borderRadius: 22 }}>
+    <div className="glass p-2" style={{ borderRadius: 22, background: "oklch(97.6% 0.011 80 / 0.97)" }}>
       <div className="clay flex items-center gap-3 p-3" style={{ borderRadius: 16 }}>
        <div className="clay-sm relative grid h-9 w-9 shrink-0 place-items-center overflow-visible rounded-full bg-lilac">
   <Image
@@ -120,10 +120,10 @@ function CallCard() {
       </div>
       <ol className="space-y-2 px-2 pb-1 pt-3">
         {lines.map(([who, t], i) => (
-          <motion.li key={i} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 + i * 0.12, ease }}
+          <li key={i}
             className={who === "them" ? "ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[13px] text-canvas" : "w-fit max-w-[85%] rounded-2xl rounded-bl-md bg-white px-3 py-2 text-[13px] hairline"}>
             {t}
-          </motion.li>
+          </li>
         ))}
       </ol>
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.7, ease }}
@@ -194,13 +194,14 @@ export default function Landing() {
 
       <div className="relative isolate">
       <HeroAscii />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-canvas/55" />
       <section className={`${W} grid items-center gap-10 pb-14 pt-14 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]`}>
-        <div className="rounded-[28px] bg-white/55 p-5 backdrop-blur-md md:-ml-5 md:p-6" style={{ boxShadow: "0 10px 30px -12px rgba(60,50,110,.18)" }}>
+        <div className="rounded-[28px] bg-canvas/92 p-5 backdrop-blur-xl md:-ml-5 md:p-6" style={{ boxShadow: "0 10px 30px -12px rgba(60,50,110,.18)" }}>
           <motion.a href="/p/hardik" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-white/70 pl-1 pr-2.5 text-[12px] text-ink-soft hairline hover:text-ink">
-            <span className="rounded-full bg-mint px-1.5 text-[11px] font-medium text-ink">New</span> Voice in 8 Indian languages <ArrowRight size={11} />
+            <span className="rounded-full bg-mint px-1.5 text-[11px] font-medium text-ink">New</span> Voice in 8 languages, detected automatically <ArrowRight size={11} />
           </motion.a>
           <h1 className="display mt-4 max-w-[14ch] text-[40px] md:text-[52px]">{"You, on call. Even when you’re not.".split(" ").map((w, i) => (
-            <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ opacity: 0, y: 14, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.5, delay: 0.05 + i * 0.06, ease }}>{w}</motion.span>))}</h1>
+            <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 + i * 0.04, ease }}>{w}</motion.span>))}</h1>
           <motion.p {...fade(0.15)} className="mt-4 max-w-[40ch] text-[15px] leading-relaxed text-ink-soft">
             Saya gives you a link where anyone can chat or talk to an AI you, in your voice and their language. It answers, qualifies and books calls while you work.
           </motion.p>
@@ -215,11 +216,12 @@ export default function Landing() {
       </div>
 
       <section aria-label="Languages" className="border-y border-rule bg-white/40">
-        <div className={`${W} flex items-center gap-6 py-3`}>
+        <div className={`${W} flex flex-wrap items-center gap-x-5 gap-y-2 py-3`}>
           <p className="eyebrow shrink-0">Answers in</p>
-          <Marquee pauseOnHover className="[--duration:28s] [--gap:2.5rem] p-0">
-            {langs.map((l) => <span key={l} className="text-[15px] font-medium text-ink-soft">{l}</span>)}
-          </Marquee>
+          {langs.map((l) => (
+            <span key={l} className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[13.5px] font-medium text-ink-soft hairline">{l}</span>
+          ))}
+          <span className="text-[12.5px] text-ink-mute">detected from the caller, no picker</span>
         </div>
       </section>
 

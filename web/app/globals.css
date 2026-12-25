@@ -181,3 +181,9 @@ body { font-size: 14px; line-height: 1.55; }
     }
   }
 }
+
+/* Marquee edge fade: the strip is a scroller, so the crop reads as intentional. */
+.marquee-fade {
+  mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
