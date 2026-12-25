@@ -339,7 +339,7 @@ function OnboardingInner() {
         <div className="clay relative mt-6 overflow-hidden p-6 md:p-10">
           {!loaded ? <SayaLoader label="Loading your setup" compact /> : !token() ? (
             <div className="mx-auto max-w-[420px] text-center py-6">
-              <Head k="Get Started" t="Create Your Twin" d="Sign in with Google to set up your AI Twin, personalize your knowledge, and sync your calendar." />
+              <Head k="Get Started" t="Create your Saya" d="Sign in with Google to set up your Saya, personalize your knowledge, and sync your calendar." />
               <div className="glass mt-6 p-6 text-left">
                 <a
                   href={`${API}/api/auth/google/login?${new URLSearchParams({ next: "/onboarding", handle: d.handle || "", calendar: "1" }).toString()}`}

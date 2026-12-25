@@ -16,8 +16,8 @@ function Login() {
         <div className="flex justify-center"><Logo /></div>
         <div className="glass mt-8 rounded-[28px] p-8 md:p-10">
           <p className="eyebrow text-center">Your presence, multiplied</p>
-          <h1 className="display mt-3 text-center text-[30px] md:text-[34px]">Create your Twin</h1>
-          <p className="mx-auto mt-3 max-w-[32ch] text-center text-[14px] leading-relaxed text-ink-soft">Sign in with Google to build, customize, and publish your AI Twin.</p>
+          <h1 className="display mt-3 text-center text-[30px] md:text-[34px]">Create your Saya</h1>
+          <p className="mx-auto mt-3 max-w-[32ch] text-center text-[14px] leading-relaxed text-ink-soft">Sign in with Google to build, customize, and publish your Saya.</p>
           <a href={`${API}/api/auth/google/login?${new URLSearchParams({ next: sp.get("next") || "/onboarding", handle: sp.get("handle") || "", calendar: "1" }).toString()}`} className="clay-sm mt-8 flex h-12 w-full items-center justify-center gap-2.5 bg-white text-[14px] font-medium transition-colors hover:bg-canvas">
             <Image src="/brands/google.svg" alt="" width={15} height={15} />
             Continue with Google

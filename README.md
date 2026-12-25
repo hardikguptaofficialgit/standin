@@ -249,8 +249,9 @@ Stated plainly, because a judge should hear it from the repo and not from a ques
   rents a number and replaces the orchestration here. Not built.
 - **No barge-in.** The Saya cannot be interrupted mid-sentence; the caller ends their own turn
   with the square button.
-- **The demo persona's cloned voice is a clone of a synthetic Bulbul voice**, not of the owner's
-  own recording. `scripts_clone_voice.py` with a real clip replaces it in one command.
+- **A fresh clone seeds the demo persona with a stock Bulbul voice.** The voice id of a real
+  clone lives in the database, not in the repo, so `scripts_clone_voice.py` with a sample is
+  what makes the persona sound like its owner.
 - **Instant Voice Cloning and Sarvam Vision are beta on the account.** Both fail soft and say
   so (`voice.cloned: false`, `engine: "pypdf"`), so the demo degrades instead of dying, but a
   judge may see the fallback rather than the feature.

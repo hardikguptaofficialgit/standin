@@ -94,11 +94,11 @@
             <nav className="flex items-center gap-1 text-[13px]">
               {right ?? (<>
                 {account && !account.empty ? <>
-                  <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href={`/p/${account.handle}`}>View your Twin</Link>
+                  <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href={`/p/${account.handle}`}>View your Saya</Link>
                   <Link href="/studio" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Open Studio</Link>
                 </> : <>
                   <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href="/login">Sign in</Link>
-                  <Link href="/login?next=/onboarding" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Create Your Twin</Link>
+                  <Link href="/login?next=/onboarding" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Create your Saya</Link>
                 </>}
               </>)}
             </nav>
