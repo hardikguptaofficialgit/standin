@@ -26,7 +26,9 @@ export function Orb({
 
   // Scale outer clay shadows proportionally with size (soft outer shadows only, no inset, no glow)
   const scale = size / 220;
-  const shadow = `${Math.max(1, Math.round(18 * scale))}px ${Math.max(2, Math.round(22 * scale))}px ${Math.max(4, Math.round(40 * scale))}px oklch(45% 0.04 70 / .16), -${Math.max(1, Math.round(10 * scale))}px -${Math.max(1, Math.round(10 * scale))}px ${Math.max(3, Math.round(24 * scale))}px rgba(255,255,255,.9)`;
+  // Depth comes from a soft drop shadow only. No specular highlight, no white edge: the brief is
+  // clay, and light doing the depth work is exactly what was ruled out.
+  const shadow = `${Math.max(1, Math.round(16 * scale))}px ${Math.max(2, Math.round(20 * scale))}px ${Math.max(4, Math.round(38 * scale))}px oklch(45% 0.04 70 / .22), ${Math.max(1, Math.round(3 * scale))}px ${Math.max(1, Math.round(4 * scale))}px ${Math.max(2, Math.round(8 * scale))}px oklch(45% 0.04 70 / .10)`;
 
   const barCount = 5;
   const weights = [0.45, 0.8, 1, 0.8, 0.45];
@@ -64,9 +66,6 @@ export function Orb({
         }}
         transition={shouldReduce ? { duration: 0 } : { scale: { type: "spring", stiffness: 280, damping: 20 } }}
       >
-        {/* Soft specular highlight */}
-        <div className="pointer-events-none absolute left-[18%] top-[15%] h-[26%] w-[32%] rounded-full bg-white/60 blur-[1px]" />
-
         {/* Center content: initials / avatar or sound wave */}
         {initials ? (
           <div className="relative flex flex-col items-center justify-center">

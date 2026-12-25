@@ -382,7 +382,12 @@ export default function PublicPersona() {
 
   const first = p.name.split(" ")[0];
   const initials = p.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
-  const avatarImage = p.avatar_url ? `${API}${p.avatar_url}` : profileAvatarUrl(p.name, p.avatar_seed);
+  // One mark: the product's drawn mark, at 22px in the header and 150px in the orb. An uploaded
+  // photo wins, because that is the owner's own face rather than a second brand.
+  // One identity on the page: the product's drawn mark lives in the header, and the persona is a
+  // monogram (or the owner's own photo). No second brand, and no generic silhouette either.
+  const avatarImage = p.avatar_url ? `${API}${p.avatar_url}` : "";
+  const orbFill = accent.soft;
   const share = typeof window !== "undefined" ? window.location.href : "";
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
   const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
@@ -418,7 +423,7 @@ export default function PublicPersona() {
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center gap-4 py-4">
-            <Orb size={150} state={orb} level={level} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
+            <Orb size={150} state={orb} level={level} color={orbFill} deep={accent.deep} initials={initials} image={avatarImage || undefined} />
             <div className="text-center">
               <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}'s Saya`, listening: "Listening", thinking: "Thinking", speaking: `${first}'s Saya is speaking` }[orb]}</div>
               <div className="mx-auto mt-1 max-w-[330px] text-[12.5px] leading-relaxed text-ink-soft">
@@ -525,7 +530,9 @@ export default function PublicPersona() {
         <aside data-lenis-prevent="true" className="saya-scrollbar space-y-3 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           <div className="glass p-5">
             <div className="flex items-center gap-3">
-              <ProfileAvatar seed={p.name} image={avatarImage} size={56} alt={`${p.name}'s profile`} className="clay-sm shrink-0 ring-2 ring-white/70" />
+              {avatarImage
+                ? <ProfileAvatar seed={p.name} image={avatarImage} size={56} alt={`${p.name}'s profile`} className="clay-sm shrink-0 ring-2 ring-white/70" />
+                : <span aria-hidden className="display grid h-14 w-14 shrink-0 place-items-center rounded-full bg-lilac/70 text-[19px] ring-2 ring-white/70" style={{ color: accent.deep }}>{initials}</span>}
               <div className="min-w-0">
                 <h1 className="display truncate text-[22px] leading-tight">{p.name}</h1>
                 <p className="truncate text-[12.5px] text-ink-soft">{p.headline}</p>
