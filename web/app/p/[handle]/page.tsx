@@ -404,8 +404,16 @@ export default function PublicPersona() {
   const share = typeof window !== "undefined" ? window.location.href : "";
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
   const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
+  // Questions a visitor can actually ask this persona. Their own FAQ first, then what the page
+  // already knows about them, so a Saya with no documents is never a blank box.
   const askable = (p.faqs || []).map((faq) => faq.q).filter(Boolean).slice(0, 3);
-  if (!askable.length) askable.push("What do you work on?", "What do you charge?", "Can we book a call?");
+  if (!askable.length) {
+    if (p.headline || p.bio) askable.push("What do you work on?");
+    if (p.rates) askable.push("What do you charge?");
+    if ((p.languages || []).length > 1) askable.push("Which languages can I talk to you in?");
+    if (p.links.length) askable.push("Where can I see your work?");
+    askable.push("Can we book a call this week?");
+  }
   const TABS = [["chat", "Chat", MessageSquare], ["voice", "Talk", AudioLines]] as const;
   const latestBookingMessage = [...msgs].reverse().find((message) => (message.tools || []).some((tool: any) => tool.name === "check_availability" || tool.name === "book_meeting"));
   const bookingComplete = !!latestBookingMessage?.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked);
@@ -499,7 +507,7 @@ export default function PublicPersona() {
               <h2 className="display mt-2 text-[26px] leading-tight">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
               <p className="mt-1 text-[13px] text-ink-soft">Ask about work, rates or availability. I can book a call. I speak {spokenList}.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-                {["Aapka rate kitna hai?", "Can we book a call this week?", "What do you work on?"].map((q) => <button key={q} onClick={() => send(q)} className="hairline h-7 rounded-full bg-white/80 px-3 text-[12.5px] text-ink-soft hover:bg-white hover:text-ink">{q}</button>)}
+                {askable.slice(0, 3).map((q) => <button key={q} onClick={() => send(q)} className="hairline h-7 rounded-full bg-white/80 px-3 text-[12.5px] text-ink-soft hover:bg-white hover:text-ink">{q}</button>)}
               </div>
               {p.has_voice && <button onClick={() => setMode("voice")} className="mt-4 inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas"><AudioLines size={14} />Talk instead of typing</button>}
             </div>
@@ -599,6 +607,8 @@ export default function PublicPersona() {
               {p.has_voice && <button onClick={() => setMode("voice")} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12px] font-medium"><AudioLines size={12} />Talk instead</button>}
             </div>
           </div>}
+          {p.faqs.length === 0 && <div className="glass p-4"><div className="eyebrow mb-2">Try asking</div>
+            <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{askable.slice(0, 3).map((q) => <button key={q} onClick={() => { setMode("chat"); send(q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{q}</button>)}</div></div>}
           {p.faqs.length > 0 && mode !== "voice" && <div className="glass p-4"><div className="eyebrow mb-2">Ask me</div>
             <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{p.faqs.slice(0, 4).map((f) => <button key={f.q} onClick={() => { setMode("chat"); send(f.q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{f.q}</button>)}</div></div>}
         </aside>
