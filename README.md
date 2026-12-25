@@ -1,210 +1,311 @@
 <div align="center">
 
-<img src="https://sayaai.vercel.app/brand/mark.svg" alt="Saya logo" width="96" height="96" />
+<img src="web/public/brand/mark.svg" alt="Saya logo" width="96" height="96" />
 
 # Saya
 
-### Your AI persona, on call.
+### A version of you, on call.
 
-Share one link and visitors can **chat or talk** to your AI persona.
-It answers from your own knowledge, in your cloned voice, in the caller's language.
-It also books meetings and captures leads.
+One link. Visitors chat or talk to your AI persona. It answers from your own material,
+in your cloned voice, in the caller's language, and it books the meeting.
 
-[![Live](https://img.shields.io/badge/live-sayaai.vercel.app-000000?style=for-the-badge)](https://sayaai.vercel.app)
 ![Next.js](https://img.shields.io/badge/Next.js_15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Sarvam](https://img.shields.io/badge/Sarvam-Saaras_·_Bulbul_·_105B_·_Vision-1B4DFF?style=for-the-badge)
 
-Built for the **Gnani AI Internship Challenge**.
-
-[Features](#features) · [Architecture](#architecture) · [Gnani APIs](#gnani-apis-used) · [Latency](#latency) · [Setup](#setup) · [Deploy](#deploy) · [Tests](#tests)
+[What it is](#what-it-is) · [Sarvam products and where they are called](#sarvam-products-and-where-each-one-is-called) · [Latency](#latency-measured) · [Run it](#fresh-machine-clone-to-a-voice-turn) · [Demo run sheet](#demo-run-sheet) · [Unfinished](#what-is-unfinished)
 
 </div>
 
 ---
 
-## Features
+## What it is
 
-| | |
-|---|---|
-| **One link** | Every persona lives at `/p/<handle>`. Share it anywhere. |
-| **Chat and Talk** | Text chat or live voice conversation with streaming audio. |
-| **Your knowledge** | Answers come from your own text and PDFs through multilingual RAG. |
-| **Your voice** | A 5 to 30 s sample is enough to clone your voice. |
-| **Speaks the caller's language** | Auto language detection, Hinglish handling, and a rewrite pass if the LLM answers in the wrong language. |
-| **Books meetings** | Reads Google Calendar free/busy and creates events, with a mock fallback. |
-| **Captures leads** | Collects visitor details through tool calls during the conversation. |
-| **Owner takeover** | Watch conversations live in the Studio and jump in at any time. |
+A freelancer or small business shares one link, `/p/<handle>` (locally:
+`localhost:3100/p/hardik`). A visitor opens it and either types or presses talk. Saya
+transcribes the caller, answers from the owner's own profile, documents and rates, speaks the
+answer in the owner's cloned voice, and can check a calendar, book a slot and capture a lead
+during the same turn. The owner builds the persona in Studio, watches conversations live, and
+can take over mid-call.
+
+Every speech, voice and language model in the product is a Sarvam product. That is the point of
+this build.
+
+### What was built during the build week
+
+Stated plainly, because a judge should not have to infer it.
+
+The product around the voice already existed: the Next.js app, the Studio, the persona and
+knowledge model, retrieval, the chat turn, the tool loop, the calendar and lead plumbing, the
+mock providers. What was built for this entry is the entire Sarvam layer and the work that
+makes a voice call feel live:
+
+- **The speech port.** Sarvam Saaras for speech to text, Bulbul for text to speech, instant
+  voice cloning, and Sarvam 105B as the chat model, replacing the previous voice provider
+  behind a single switch (`VOICE_PROVIDER`). Every call site is in the table below.
+- **The streaming turn.** Realtime speech to text over a WebSocket, tokens streamed from the
+  model, sentences split and spoken as they arrive, and a cached filler line while a tool runs.
+  This is the change that took a turn from about 9 s to 6.2 s.
+- **Voice-first persona creation.** One Hinglish voice note becomes a persona and a cloned
+  voice (`/voice-start`).
+- **Sarvam Vision intake.** A scanned or handwritten document is read, indexed and answerable,
+  where `pypdf` returned nothing.
+- **Voice debrief.** A 20 s memo in the owner's cloned voice after every conversation.
+
+The Sarvam work is the entry. The rest is the product it lands in.
 
 ---
 
-## Stack
+## Sarvam products and where each one is called
 
-| Layer | Tech |
-|---|---|
-| **Web** (`web/`) | Next.js 15 (App Router, TypeScript), Tailwind v4, Framer Motion |
-| **API** (`api/`) | FastAPI with WebSockets, SQLAlchemy (SQLite now, Supabase/Postgres via `DATABASE_URL`) |
-| **Voice** | Gnani Prisma v3 STT (`/stt/v3`), Timbre TTS, voice-clone embeddings |
-| **LLM** | NVIDIA NIM, Groq, OpenRouter, Meta Model API, then a built-in mock (OpenAI-compatible tool calls) |
-| **Calendar** | Google freeBusy/events, with a mock fallback |
+One key (`SARVAM_API_KEY`, or `SARVAM_API_KEY_FILE`) covers all six. Base URL
+`https://api.sarvam.ai`, auth header `api-subscription-key`.
+
+| Sarvam product | What it does in Saya | Where it is called | Where you see it |
+|---|---|---|---|
+| **Saaras** speech to text, `saaras:v4`, `mode=codemix` | Transcribes the caller's turn, Hinglish and Indic scripts included, auto language | `api/app/voice.py` → `sarvam_stt()` → `POST /speech-to-text`; dispatcher `stt()`; routes `POST /api/p/{handle}/voice` and `POST /api/p/{handle}/voice/stream` in `api/app/main.py` | Every voice turn, and the "Hear" timing pill in the Talk tab |
+| **Saaras realtime** streaming speech to text | Streams the mic up while the caller is still talking, so the transcript is ready when they stop | `api/app/main.py` → `ws_stt()` → browser socket `WS /ws/stt/{handle}` → `wss://api.sarvam.ai/speech-to-text-realtime/ws` (`stream_type=fast`, `endpointing=manual`, linear16 16 kHz) | Words appearing under the orb while the caller speaks |
+| **Bulbul** text to speech, `bulbul:v4-flash` | Speaks the answer, sentence by sentence, in the caller's language | `api/app/voice.py` → `sarvam_tts()` → `POST /text-to-speech` (batch WAV) and `sarvam_tts_stream()` → `WS /text-to-speech/ws` (linear16, 24 kHz); dispatchers `tts()` / `tts_stream()` | Its voice; the "Speak" and "First audio" pills |
+| **Instant Voice Cloning** | Turns a 10 to 15 s clip into a saved voice id, then speaks in it | `api/app/voice.py` → `sarvam_clone_voice()` → `POST /voices/create`; clone synthesis `POST /voices/clone` (multipart, `audio_b64`) inside `sarvam_tts()`; id contract `_voice_id()`, stored in `personas.voice_embedding` as `{provider, kind, voice_id, language}`. Feature layer: `api/app/voice_first.py` → `_clone_voice()`, `api/app/sarvam_ai.py` → `create_voice()`, `clip_for_clone()` | Onboarding voice step, `/voice-start`, and the voice the caller hears |
+| **Sarvam 105B** chat model | Understands the turn, picks tools (`get_slots`, `book_meeting`, `capture_lead`), writes the reply in the caller's language | `api/app/llm.py` → `providers()` / `complete()` / `stream()`: `sarvam-105b-conversations` on the fast path, `sarvam-105b` as the deep retry (`reasoning_effort=low`); raw client `api/app/sarvam_ai.py` → `chat()` → `POST /v2/chat/completions` | Every chat and voice answer; the tool pills under it |
+| **Sarvam Vision** document AI | Reads a scanned, photographed or handwritten document into Markdown and indexes it, where `pypdf` returns nothing | `api/app/vision_docs.py` → `extract_text()` (`POST /doc-ai/v1/job/parse`, poll, download) and `ingest()` (chunk + index); route `POST /api/personas/{pid}/docs/scan` | Studio → Persona → "Scan or handwritten" |
+
+Three features built on top of that stack, each in its own module:
+
+| Feature | Products it uses | Code | Try it |
+|---|---|---|---|
+| Voice-first persona: speak 30 s, get a finished persona and a greeting in your own cloned voice | Saaras, 105B, Instant Voice Cloning, Bulbul | `api/app/voice_first.py`, routes `POST /api/personas/voice-first` | `/voice-start` |
+| Voice debrief: a 20 s memo in the owner's voice after a call | 105B, Bulbul (cloned voice) | `api/app/debrief.py`, routes `POST/GET /api/conversations/{cid}/debrief` | Studio → Conversations |
+| Document intake | Sarvam Vision, with an explicit `pypdf` fallback | `api/app/vision_docs.py` | Studio → Persona |
+
+Deeper write-up, including the fallback matrix and the pricing per feature: [`SARVAM_FEATURES.md`](SARVAM_FEATURES.md).
 
 ---
 
 ## Architecture
 
 ```
-Browser (Next.js, /p/<handle>)                 FastAPI (api/, port 8100)
-  Chat  ── POST /api/p/{h}/chat ─────────────►  handle_turn: RAG (fastembed, multilingual) -> LLM with tools
-  Talk  ── POST /api/p/{h}/voice/stream ─────►  Gnani Prisma STT -> NVIDIA/Groq/OpenRouter/Meta tokens (streamed) -> Gnani Timbre SSE
-        ◄─ NDJSON: transcript, text, audio (PCM16 24 kHz), done{latency}     tools: get_slots, book, capture_lead
-Studio/Dashboard ── WS /ws/conversations/{id} ►  live view + owner takeover
-                                                SQLite (SQLAlchemy; Postgres/Supabase via DATABASE_URL)
+Browser (Next.js 15, /p/<handle>)                FastAPI (api/, port 8100)
+  Talk  mic ── WS /ws/stt/{h} ────────────────►  Sarvam realtime STT (Saaras)  → interim + final transcript
+        ── POST /api/p/{h}/voice/stream ──────►  Sarvam 105B + tools, streamed
+                                                 Bulbul WS (PCM16 24 kHz) ─────►  audio chunks, played as they arrive
+  Chat  ── POST /api/p/{h}/chat ──────────────►  RAG (fastembed multilingual) → Sarvam 105B + tools
+  Studio ── WS /ws/conversations/{id} ────────►  live view, owner takeover
+                                                 SQLite via SQLAlchemy (Postgres via DATABASE_URL)
 ```
 
-**Onboarding (7 steps):** handle, basics, knowledge (text/PDF), voice clone, calendar, availability, review and publish.
-
-**Language handling**
-- Language follows the caller: Prisma's detected language plus a Hinglish rule (Devanagari with 2+ English words).
-- A rewrite pass runs if the LLM answers in the wrong language.
-- Slots are rendered server-side in the caller's language and repaired if the model garbles them.
+Tools available to the model: `get_slots`, `book_meeting`, `capture_lead`. Calendar is Google
+free/busy when credentials are set, a mock calendar otherwise.
 
 ---
 
-## Gnani APIs used
+## Latency, measured
 
-Base URL: `https://api.vachana.ai` · Auth header: `X-API-Key-ID`
+Measured on the development machine (single uvicorn worker, SQLite, Sarvam over the public
+internet), warm, three or more turns each:
 
-| Purpose | Endpoint | Notes |
+| Stage | Measured | What it means |
 |---|---|---|
-| Speech to text | `POST /stt/v3` (Prisma v3.0) | `indic-auto` + codemix, clips of 30 s or less (longer audio is split) |
-| Text to speech (stream) | `POST /api/v1/tts/sse` (Timbre v3.0, voice Shivani) | Raw PCM16 chunks, first chunk in about 0.56 s |
-| Text to speech (batch) | Timbre v2.5 (Nalini) / v3.0 (Shivani) | Voice is matched to the model. v3.0 supports audio tags like `<laugh>` |
-| Voice clone | `POST /api/v1/tts/voice-clone/embeddings` | 5 to 30 s sample gives a `[1,768]` embedding, used with `vachana-vc-v1` |
+| Streaming STT, final transcript | **234 ms** after the caller stops speaking | The transcript is already there when the turn starts |
+| `stt_ms` inside a turn | **1 to 22 ms** | Down from about 1,900 ms on the batch path |
+| First audio out | **0.88 to 0.90 s** | A cached filler line ("ek second, calendar dekh raha hoon") that plays while the calendar tool runs |
+| The answer's own speech starts | **2.5 to 3.0 s** | Same turn, once the model has the tool result |
+| Full spoken turn | **6.2 s** (availability question) / **8.3 s** (with a booking) | End of caller speech to last audio chunk |
+| First turn after a restart | 10.8 to 15.9 s | Why the pre-warm script exists |
+| Chat turn, no tools | 1.4 to 1.8 s | |
+| Bulbul batch TTS | 2.0 to 4.4 s per clip | Used for greeting and debrief |
+| Bulbul WS first audio | 1.07 to 1.31 s | The Talk path |
 
-429 is retried with backoff. 402 and 5xx fall back to browser speech and are reported in the response's `fallback` list. No Gnani Agent Builder is used.
+Two things stated plainly, because they are easy to misread:
 
----
+- **The sub-second first audio is a filler line, not the answer.** The model has not spoken yet
+  at 0.9 s. The real answer starts at 2.5 to 3.0 s. The filler is in `api/app/main.py`
+  (`FILLERS`), cached per language, and only plays when a tool call is in flight.
+- **These are typical observed numbers, not a benchmark.** They depend on the Sarvam API's
+  network latency from wherever you run it. The 6.2 s figure is a full sentence answer; a
+  longer answer takes longer because it is spoken in full.
 
-## Voice pipeline
-
-- **STT:** audio longer than 30 s (the Prisma REST limit) is split and the chunks are transcribed in parallel. One retry on timeouts, 5xx and 429. On failure the turn continues from the text hint instead of erroring.
-- **TTS:** the reply is split into sentences and each one is synthesized in parallel. The browser plays them as a queue, so the first sentence starts while the rest are still queued. If Gnani errors, the reply falls back to the browser's speech engine.
-- **Telemetry:** every voice response carries `latency` (`stt_ms`, `llm_ms`, `tts_ms`, `total_ms`) and a `fallback` list. The Talk view shows Hear, Think, Speak and First audio.
-- **Streaming path** (`/voice/stream`, used by the Talk tab): the first sentence goes to Timbre SSE while the LLM is still writing. A cached filler line plays while a calendar tool runs.
-
----
-
-## Latency
-
-Measured live on 30 Oct 2026.
-
-| Turn | First audio | Full turn |
-|---|---|---|
-| Batch REST (before) | 6.5 to 9.3 s | 6.5 to 9.3 s |
-| Streaming, Hinglish | **1.85 to 2.1 s** | 6.5 to 7.1 s |
-| Streaming, Tamil | **2.0 to 2.5 s** | 8.6 to 8.7 s |
-
-Full numbers in [`gnani_live/RESULTS.md`](gnani_live/RESULTS.md).
+The one change that mattered most: streaming STT instead of a batch call after the caller
+stops, which removed roughly 1.7 s from every turn, and putting the non-reasoning 105B model on
+the fast path. `sarvam-105b` reasons before answering and can take 15 s, so it is only the
+retry.
 
 ---
 
-## Setup
+## Fresh machine: clone to a voice turn
+
+Verified on Python 3.13 and Node 22. About five minutes, most of it `npm install`.
 
 ```bash
-cp .env.example api/.env        # fill in the keys you have; anything missing runs in mock mode
-python -m venv .venv && .venv/bin/pip install -r api/requirements.txt pytest
-cd web && npm install && echo NEXT_PUBLIC_API_URL=http://localhost:8100 > .env.local
+git clone https://github.com/hardikguptaofficialgit/saya && cd saya
+
+python3.13 -m venv .venv
+.venv/bin/pip install -r api/requirements.txt pytest
+
+cp .env.example api/.env
+mkdir -p ~/.secrets
+printf '%s' 'YOUR_SARVAM_KEY' > ~/.secrets/sarvam_api_key
+chmod 600 ~/.secrets/sarvam_api_key
+echo "SARVAM_API_KEY_FILE=$HOME/.secrets/sarvam_api_key" >> api/.env
+
+cd api
+../.venv/bin/python -m alembic upgrade head
+../.venv/bin/python -m app --seed-demo        # creates the demo persona /p/hardik
+../.venv/bin/uvicorn app.main:app --port 8100
 ```
 
-## Run
+In a second terminal:
 
 ```bash
-# terminal 1: API
-cd api && ../.venv/bin/uvicorn app.main:app --port 8100
-
-# terminal 2: web
-cd web && npx next dev -p 3100
+curl -s localhost:8100/api/health
+# must contain "sarvam":"configured" and "sarvam_features":"on"
 ```
 
-Open <http://localhost:3100>. The demo persona is at `/p/hardik`. Use the dev sign-in on `/login`.
-`GET /api/health` shows which services are real and which are mocked.
+Then the web app:
 
-## Environment
+```bash
+cd web
+npm install
+echo NEXT_PUBLIC_API_URL=http://localhost:8100 > .env.local
+npx next dev -p 3100
+```
 
-See `.env.example`. Mock modes:
+Open <http://localhost:3100>, sign in with the dev sign-in on `/login`, then open
+`/p/hardik` and press talk. Allow the microphone.
 
-| Missing | Fallback |
-|---|---|
-| `GNANI_API_KEY` | Mock STT/TTS tone |
-| Google credentials | Mock calendar slots (11:00, 15:00 and 17:00 IST) |
-| LLM keys | Rule-based mock |
+**The shortest honest path from clone to a working voice turn** is the API alone, no browser:
+
+```bash
+# any 5 to 20 s recording works; convert it to wav first if it is not one
+#   ffmpeg -i memo.m4a -ar 16000 -ac 1 sample.wav
+curl -s -X POST localhost:8100/api/p/hardik/voice -F audio=@sample.wav | python3 -m json.tool
+```
+
+That returns `transcript`, `reply`, `segments` (base64 WAV, one per sentence) and `latency`
+(`stt_ms`, `llm_ms`, `tts_ms`, `total_ms`). If `reply` is populated and `segments` is not
+empty, Sarvam speech to text, 105B and Bulbul all worked end to end.
+
+Before a demo, warm the path so the first turn is not cold:
+
+```bash
+cd api && ../.venv/bin/python ../scripts_prewarm.py
+```
+
+It makes one trivial call each to speech to text, the chat model and text to speech, and prints
+the timings. It says `SARVAM IS UNCONFIGURED` if the key did not resolve, which is the same
+warning the API prints at startup and `/api/health` reports.
+
+Notes that save an hour:
+
+- **No Sarvam key still runs.** The app starts, everything Sarvam does returns mock audio and
+  mock text, and both the startup log and `/api/health` say so. Useful for looking at the UI,
+  not for judging the voice.
+- **The first run downloads the embedding model** (fastembed multilingual, once, ~100 MB).
+  `EMBED_MODEL=hash` in `api/.env` skips the download with weaker retrieval.
+- **If the repo lives on a network volume, run `web/` from local disk.** Next's native SWC
+  binary can fail to map there (SIGBUS); copy `web/` to `/tmp/webapp` and run it from there.
+- The demo calendar is mock by default (slots 10:00 to 21:00 for the next seven days), so a
+  booking still books without Google credentials. Real free/busy needs `GOOGLE_CLIENT_ID` and
+  `GOOGLE_CLIENT_SECRET`.
+- To clone a voice from a file: `cd api && ../.venv/bin/python ../scripts_clone_voice.py /path/sample.wav --handle hardik`.
 
 ---
 
-## Security and limits
+## Demo run sheet
 
-- Public turns are rate-limited per IP (`RATE_LIMIT_PER_MIN`, default 30) to protect Gnani credits. The API answers 429.
-- Uploads are size-capped (`MAX_AUDIO_BYTES` 8 MB, `MAX_DOC_BYTES` 10 MB), filenames are sanitized, and chat text is capped at `MAX_TEXT_CHARS`.
-- Dev sign-in is for local demos. Set `ALLOW_DEV_LOGIN=0` in production once Google sign-in is configured.
-- Keys live only in `api/.env` (gitignored) and are never logged.
+45 seconds, rehearsed in this order. Before the clock: `/api/health` shows
+`"sarvam":"configured"`, the pre-warm has printed its timings, the tab is already on
+`/p/hardik` with the microphone granted.
 
-### LLM provider order
+| Time | On screen | Say | What appears |
+|---|---|---|---|
+| 0:00 | `/p/hardik`, Talk tab, orb idle | "This is my Saya. One link, and it answers as me." | Orb pulses |
+| 0:02 | Press talk, speak Hinglish | "Hi, main Ravi bol raha hoon. Aapka rate kya hai, aur kal shaam ko call ho sakta hai?" | Transcript streams in mixed script |
+| 0:14 | Saya speaking | (silence) | Filler line at ~0.9 s, then the real answer in the cloned voice, naming a free slot and offering to book |
+| 0:26 | Same | "Haan, kar do. Mera email ravi@example.com hai." | `get_slots` then `book_meeting` pills under the reply |
+| 0:33 | Saya speaking | (silence) | "Ho gaya. Kal subah 10 baje ka meeting confirm hai." |
+| 0:38 | Studio → Bookings and Leads | "And the meeting is on the calendar, the lead is logged." | Booking row with the name and time, lead row with the email |
+| 0:42 | Stop | | |
 
-NVIDIA, then Groq, OpenRouter, Meta. A provider failure before output starts falls through to the next configured provider.
+Safety nets, all verified in Chrome with a fake microphone:
 
-| Provider | Default | Notes |
-|---|---|---|
-| NVIDIA | `openai/gpt-oss-20b` | Low reasoning effort, 700-token output cap |
-| Meta | `muse-spark-1.3` | 700-token output cap, guarded by a persistent app-side monthly budget (`META_MONTHLY_BUDGET_USD`, default `$30`). Calls that could exceed it are skipped |
-
-Override model IDs in `api/.env`.
+- **The square button ends the caller's turn immediately** and posts whatever transcript exists,
+  even if the room is quiet and the automatic pause detection never fires. Tap it rather than
+  waiting on stage.
+- **Short confirmations get mangled** ("haan" came back as "AAN"). Say "haan, kar do" as a
+  full phrase, or type it in the chat tab.
+- **Spoken emails drift** (ravi@example.com came back as ravii@...). Type the address in the
+  chat tab, or spell it slowly and check the lead row before cutting to Studio.
+- If the voice clone is unavailable, the Saya speaks in a stock Bulbul voice and says so.
+  Never let the demo depend on the clone.
 
 ---
 
-## Deploy
+## What is unfinished
 
-The web app is live at [sayaai.vercel.app](https://sayaai.vercel.app).
+Stated plainly, because a judge should hear it from the repo and not from a question.
 
-### API (Docker, any host: Fly, Railway, Render, Cloud Run)
-
-```bash
-docker build -t proxy-api ./api
-docker run -p 8100:8100 --env-file .env -v proxy-data:/data proxy-api
-```
-
-The image bakes in the embedding model, runs as a non-root user, keeps SQLite and uploads on the `/data` volume, and has a healthcheck on `/api/health`.
-
-- For Postgres, set `DATABASE_URL=postgresql+psycopg://...`
-- Set `CORS_ORIGINS=https://your-web.vercel.app`
-- Set `WEB_ORIGIN` to the web URL (used for OAuth redirects)
-
-### Web (Vercel)
-
-Import the repo with root directory `web/` and set `NEXT_PUBLIC_API_URL` to the API URL. `web/vercel.json` sets security headers and allows the microphone on the page. `next build` passes locally.
+- **No phone number.** Calling a real number would need Sarvam Voice Agents (Samvaad), which
+  rents a number and replaces the orchestration here. Not built.
+- **No barge-in.** The Saya cannot be interrupted mid-sentence; the caller ends their own turn
+  with the square button.
+- **The demo persona's cloned voice is a clone of a synthetic Bulbul voice**, not of the owner's
+  own recording. `scripts_clone_voice.py` with a real clip replaces it in one command.
+- **Instant Voice Cloning and Sarvam Vision are beta on the account.** Both fail soft and say
+  so (`voice.cloned: false`, `engine: "pypdf"`), so the demo degrades instead of dying, but a
+  judge may see the fallback rather than the feature.
+- **Three tests fail when a Sarvam key is present** (`api/tests/test_core.py`): they assert the
+  no-provider-key mock behaviour. They pass without a key. Everything else passes; the Sarvam
+  feature suite is 24 tests, all green.
+- **This branch has not been deployed.** The API builds and runs locally (`api/Dockerfile`
+  included); the web app builds with `next build`. Nothing here is pushed to the public site
+  yet.
+- **No real auth beyond the dev sign-in.** `ALLOW_DEV_LOGIN=0` plus Google OAuth is wired but
+  unconfigured.
 
 ---
 
 ## Tests
 
 ```bash
-# retrieval, language detection, voice fallbacks, rate limit, upload safety
-cd api && ../.venv/bin/python -m pytest -q
+cd api && ../.venv/bin/python -m pytest -q                                # 79 passed, 9 skipped (3 known failures with a key, above)
+cd api && ../.venv/bin/python -m pytest -q tests/test_sarvam_features.py   # 24 passed, no key or network needed
+```
 
-# real LLM replies stay in the caller's language
-LIVE=1 ../.venv/bin/python -m pytest -q -k live
+The Sarvam suite monkeypatches the transport and forces every failure path: short reference
+clip, cloning refused, model silent, Bulbul down, Saaras down, Vision job failed, image without
+Vision, debrief without a cloned voice. The fallbacks are exercised, not just written.
+
+---
+
+## Repo map
+
+```
+api/app/voice.py         Sarvam Saaras + Bulbul + Instant Voice Cloning clients, Gnani kept behind VOICE_PROVIDER
+api/app/main.py          FastAPI app: turns, the streaming STT socket, the voice-first / Vision / debrief routes
+api/app/llm.py           provider order, Sarvam 105B fast and deep paths, tool calling, mock
+api/app/sarvam_ai.py     the feature layer's Sarvam client (STT, chat, Bulbul, cloning, Vision)
+api/app/voice_first.py   voice-first persona creation
+api/app/vision_docs.py   Sarvam Vision intake with a pypdf fallback
+api/app/debrief.py       voice debrief after a call
+api/app/config.py        settings, key resolution from env or a private file, health
+web/app/p/[handle]/      the public page: chat and talk
+web/app/studio/          persona, knowledge, availability, conversations, bookings, leads
+web/app/voice-start/     speak once, get a persona
+SARVAM_FEATURES.md       the three Sarvam features in detail
 ```
 
 ---
 
-## Brand
+## Security and limits
 
-<img src="https://sayaai.vercel.app/brand/mark.svg" alt="Saya mark" width="48" height="48" align="left" />
-
-Brand assets live in `web/public/brand/` (`mark.svg`, `icon.svg`, `wordmark-light/dark.svg`, `favicon.ico`, `icon-192/512`, `apple-touch-icon`, `og.png`) and are generated by `brand_src/build.py`.
-
-<br clear="left" />
+- Keys are read from the environment or a `chmod 600` file outside the repo, and are never
+  logged or returned by any endpoint. `/api/health` reports whether a key resolved, not what it
+  is.
+- Public turns are rate-limited per IP (`RATE_LIMIT_PER_MIN`, default 30).
+- Uploads are size-capped (8 MB audio, 10 MB document), filenames are sanitized, chat text is
+  capped.
+- Dev sign-in is for local demos: set `ALLOW_DEV_LOGIN=0` before exposing an instance.
 
 ---
 

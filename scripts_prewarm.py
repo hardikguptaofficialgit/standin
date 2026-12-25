@@ -5,9 +5,9 @@
 Makes one trivial call each to speech to text, the chat model and text to speech, so the first
 real turn is not paying for a cold TLS connection and a cold model. Prints the timings it saw.
 """
-import asyncio, io, sys, time, wave
+import asyncio, io, pathlib, sys, time, wave
 
-sys.path.insert(0, "/workspace/sayaai/api")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "api"))
 from app import config, voice, llm  # noqa: E402
 
 

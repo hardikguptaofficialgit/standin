@@ -56,14 +56,14 @@ if not env["DATABASE_URL"].startswith(("postgres://", "postgresql://", "postgres
 if env.get("ALLOW_DEV_LOGIN", "1") != "0":
     print("Set ALLOW_DEV_LOGIN=0 before production deployment.")
     sys.exit(1)
-if env["WEB_ORIGIN"].rstrip("/") != "https://sayaai.arclabs.page":
-    print("WEB_ORIGIN must be https://sayaai.arclabs.page.")
+if env["WEB_ORIGIN"].rstrip("/") != "https://YOUR_WEB_DOMAIN":
+    print("WEB_ORIGIN must be https://YOUR_WEB_DOMAIN.")
     sys.exit(1)
-if env["GOOGLE_REDIRECT_URI"].rstrip("/") != "https://api.sayaai.arclabs.page/api/auth/google/callback":
+if env["GOOGLE_REDIRECT_URI"].rstrip("/") != "https://api.YOUR_WEB_DOMAIN/api/auth/google/callback":
     print("GOOGLE_REDIRECT_URI must use the production API callback URL.")
     sys.exit(1)
-if "https://sayaai.arclabs.page" not in [origin.strip().rstrip("/") for origin in env["CORS_ORIGINS"].split(",")]:
-    print("CORS_ORIGINS must include https://sayaai.arclabs.page.")
+if "https://YOUR_WEB_DOMAIN" not in [origin.strip().rstrip("/") for origin in env["CORS_ORIGINS"].split(",")]:
+    print("CORS_ORIGINS must include https://YOUR_WEB_DOMAIN.")
     sys.exit(1)
 
 print("Production environment checks passed; secret values were not displayed.")

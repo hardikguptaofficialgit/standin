@@ -27,10 +27,10 @@ $R2Region = if ($env:R2_REGION) { $env:R2_REGION } else { 'auto' }
 
 $NormalizedWebOrigin = $WebOrigin.TrimEnd('/')
 $NormalizedCorsOrigins = @($CorsOrigins.Split(',') | ForEach-Object { $_.Trim().TrimEnd('/') } | Where-Object { $_ })
-if ($NormalizedWebOrigin -ne 'https://sayaai.vercel.app') {
-    throw 'WEB_ORIGIN must be https://sayaai.vercel.app.'
+if ($NormalizedWebOrigin -ne 'https://saya.example.app') {
+    throw 'WEB_ORIGIN must be https://saya.example.app.'
 }
-foreach ($RequiredOrigin in @('https://sayaai.vercel.app', 'http://localhost:3100')) {
+foreach ($RequiredOrigin in @('https://saya.example.app', 'http://localhost:3100')) {
     if ($NormalizedCorsOrigins -notcontains $RequiredOrigin) {
         throw "CORS_ORIGINS must include $RequiredOrigin."
     }

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "sayaai-web",
+  "name": "saya-web",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-10-31",
   "compatibility_flags": ["nodejs_compat"],
