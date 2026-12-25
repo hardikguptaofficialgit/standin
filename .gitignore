@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+node_modules/
+.next/
+.open-next/
+.wrangler/
+.env
+*.db
+*.tar
+api/uploads/
+shots/
+.gnani_key
+.gnani_verify_url
+*.env
+gnani_live/*.wav
+gnani_live/*.json
