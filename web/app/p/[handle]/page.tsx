@@ -78,6 +78,7 @@ export default function PublicPersona() {
   const [showAll, setShowAll] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [, setTick] = useState(0);
+  const voiceSince = useRef(0);
   const [bookingDraft, setBookingDraft] = useState<BookingDraft | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const sttSocket = useRef<WebSocket | null>(null);
@@ -115,6 +116,7 @@ export default function PublicPersona() {
   }, [handle, cid, msgs, bookingDraft]);
   useEffect(() => { if (atBottom) end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy, atBottom]);
   useEffect(() => { if (!busy) return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [busy]);
+  useEffect(() => { if (orb !== "thinking") return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [orb]);
   useEffect(() => {
     const locked = mobileActionOpen || !!mobileMode;
     if (!locked) return;
@@ -311,7 +313,7 @@ export default function PublicPersona() {
    *  schedules raw PCM16 chunks (Timbre SSE) back to back on one AudioContext, so the first
    *  sentence plays while the rest is still being generated. Falls back to the batch endpoint. */
   async function voiceTurn(blob: Blob, hint = "", afterSpeaking?: () => void) {
-    setOrb("thinking"); setNote("");
+    setOrb("thinking"); setNote(""); voiceSince.current = performance.now();
     const fd = new FormData();
     try { fd.append("audio", await encodeWav(blob), "turn.wav"); } catch { fd.append("audio", blob, "turn.webm"); }
     fd.append("conversation_id", cid); fd.append("text_hint", hint);
@@ -468,7 +470,11 @@ export default function PublicPersona() {
                 className="grid h-14 w-14 place-items-center rounded-full text-white" style={{ background: orb === "listening" ? accent.deep : "var(--color-ink)" }}>
                 {callActive.current ? <Square size={18} /> : <Mic size={20} />}
               </motion.button>
-              <div className="mt-2 text-[11.5px] text-ink-mute">{callActive.current ? "Tap to end" : "Tap to start"}</div>
+              <div className="mt-2 text-center text-[11.5px] text-ink-mute tnum">
+                {orb === "thinking"
+                  ? `Thinking · ${Math.max(0, Math.round((performance.now() - voiceSince.current) / 1000))}s`
+                  : callActive.current ? "Tap to end" : lat?.total_ms ? `Tap to start · last answer took ${(lat.total_ms / 1000).toFixed(1)}s` : "Tap to start · answers take about 7 seconds"}
+              </div>
               {lat && <div className="mt-2 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
                 <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
               {err && <p className="mt-2 text-center text-[12.5px] text-peach-deep">{err}</p>}
