@@ -11,15 +11,16 @@ import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { StudioCtx, useToasts, useOverview } from "./ctx";
 
 const NAV = [
-  { href: "/studio", label: "Overview", I: SquaresFour },
-  { href: "/studio/persona", label: "Persona", I: UserCircle },
-  { href: "/studio/voice", label: "Voice", I: Waveform },
-  { href: "/studio/availability", label: "Availability", I: CalendarBlank },
-  { href: "/studio/bookings", label: "Bookings", I: CalendarCheck },
-  { href: "/studio/leads", label: "Leads", I: Users },
-  { href: "/studio/conversations", label: "Conversations", I: ChatCircle },
-  { href: "/studio/settings", label: "Settings", I: GearSix },
+  { href: "/studio", label: "Overview", I: SquaresFour, group: "Your Saya" },
+  { href: "/studio/persona", label: "Persona", I: UserCircle, group: "Your Saya" },
+  { href: "/studio/voice", label: "Voice", I: Waveform, group: "Your Saya" },
+  { href: "/studio/availability", label: "Availability", I: CalendarBlank, group: "Your Saya" },
+  { href: "/studio/bookings", label: "Bookings", I: CalendarCheck, group: "Visitors" },
+  { href: "/studio/leads", label: "Leads", I: Users, group: "Visitors" },
+  { href: "/studio/conversations", label: "Conversations", I: ChatCircle, group: "Visitors" },
+  { href: "/studio/settings", label: "Settings", I: GearSix, group: "Account" },
 ];
+const GROUPS = ["Your Saya", "Visitors", "Account"];
 const MOBILE = ["/studio", "/studio/conversations", "/studio/bookings", "/studio/persona", "/studio/settings"];
 
 const CAL_MSG: Record<string, string> = {
@@ -63,12 +64,16 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
             {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">Saya</span></Link>}
             <button aria-label="Toggle sidebar" onClick={() => { setCollapsed(!collapsed); localStorage.setItem("saya_sidebar", collapsed ? "0" : "1"); }} className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-white/70"><SidebarSimple size={17} /></button>
           </div>
-          <nav className="mt-3 flex flex-1 flex-col gap-0.5">
-            {NAV.map(({ href, label, I }) => (
-              <Link key={href} href={href} onClick={guard} title={collapsed ? label : undefined}
-                className={clsx("flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors", active(href) ? "clay-sm bg-white font-medium text-ink" : "text-ink-soft hover:bg-white/60 hover:text-ink")}>
-                <I size={17} weight={active(href) ? "fill" : "regular"} />{!collapsed && label}
-              </Link>))}
+          <nav className="mt-2 flex flex-1 flex-col gap-0.5">
+            {GROUPS.map((group, index) => (
+              <div key={group} className={clsx(index > 0 && "mt-2 border-t border-rule/60 pt-2")}>
+                {!collapsed && <div className="px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mute">{group}</div>}
+                {NAV.filter((item) => item.group === group).map(({ href, label, I }) => (
+                  <Link key={href} href={href} onClick={guard} title={collapsed ? label : undefined} aria-current={active(href) ? "page" : undefined}
+                    className={clsx("flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors", active(href) ? "clay-sm bg-white font-medium text-ink" : "text-ink-soft hover:bg-white/60 hover:text-ink")}>
+                    <I size={17} weight={active(href) ? "fill" : "regular"} />{!collapsed && label}
+                  </Link>))}
+              </div>))}
           </nav>
           <a href={`/p/${persona.handle}`} target="_blank" className="mb-1 flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-soft hover:bg-white/60"><ArrowSquareOut size={16} />{!collapsed && "Public page"}</a>
           <div className={clsx("flex items-center gap-2 rounded-xl px-1.5 py-1.5", !collapsed && "hairline bg-white/50")}>
@@ -83,17 +88,24 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
               <Warning size={15} /><span className="flex-1">{CAL_MSG[st]}</span>
               {st !== "api_disabled" && <a href={`${API}/api/auth/google/login?next=${encodeURIComponent(path)}&calendar=1`} className="rounded-full bg-ink px-3 py-1 text-[12px] font-medium text-canvas">Reconnect</a>}
             </div>)}
+          {calendarPrompt && (
+            <div className="mx-4 mt-3 rounded-2xl border border-rule bg-white/70 px-4 py-3 md:mx-6">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-mint text-mint-deep"><CalendarCheck size={18} weight="duotone" /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-medium">{me.calendar_status === "connected" ? "Set the hours people can book" : "Connect your calendar so bookings land for real"}</div>
+                  <p className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">{me.calendar_status === "connected" ? "Your calendar is connected. Add the days and hours you take meetings." : "Until then, bookings go to a demo calendar. You can connect it later from Settings."}</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {me.calendar_status !== "connected" && <a href={`${API}/api/auth/google/login?next=${encodeURIComponent("/studio/settings")}&calendar=1`} onClick={dismissCalendarPrompt} className="inline-flex h-8 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas">Connect</a>}
+                  <Link href="/studio/availability" onClick={dismissCalendarPrompt} className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[12.5px] font-medium">Set availability</Link>
+                  <button type="button" aria-label="Dismiss" onClick={dismissCalendarPrompt} className="grid h-8 w-8 place-items-center rounded-full text-ink-mute hover:text-ink"><X size={14} /></button>
+                </div>
+              </div>
+            </div>)}
           {children}
         </div>
       </div>
-      {calendarPrompt && <div className="fixed inset-0 z-[60] grid place-items-center bg-ink/20 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="calendar-prompt-title">
-        <div className="w-full max-w-[440px] rounded-[26px] border border-rule bg-canvas p-5 shadow-[0_18px_60px_oklch(22%_0.025_285/0.18)]">
-          <div className="flex items-start justify-between gap-4"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-mint text-mint-deep"><CalendarCheck size={22} weight="duotone" /></div><button type="button" aria-label="Dismiss calendar prompt" onClick={dismissCalendarPrompt} className="grid h-8 w-8 place-items-center rounded-full border border-rule bg-white text-ink-soft hover:text-ink"><X size={15} /></button></div>
-          <p className="eyebrow mt-5">Your schedule</p><h2 id="calendar-prompt-title" className="display mt-1 text-[27px]">{me.calendar_status === "connected" ? "Set your availability" : "Want Saya to manage your schedule?"}</h2><p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">{me.calendar_status === "connected" ? "Your calendar is connected. Add the hours and days people can book you." : "Connect Google Calendar and configure availability anytime from Studio."}</p>
-          <div className="mt-5 flex flex-wrap gap-2">{me.calendar_status !== "connected" && <a href={`${API}/api/auth/google/login?next=${encodeURIComponent("/studio/settings")}&calendar=1`} onClick={dismissCalendarPrompt} className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Connect Calendar</a>}<Link href="/studio/availability" onClick={dismissCalendarPrompt} className="clay-sm inline-flex h-9 items-center bg-white px-4 text-[13px] font-medium">Set Availability</Link></div>
-          <button type="button" onClick={dismissCalendarPrompt} className="mt-4 text-[12px] text-ink-mute underline underline-offset-4 hover:text-ink">Maybe later</button>
-        </div>
-      </div>}
       <nav className="glass fixed inset-x-2 bottom-2 z-40 flex justify-around p-1 md:hidden" style={{ borderRadius: 18 }}>
         {NAV.filter((n) => MOBILE.includes(n.href)).map(({ href, label, I }) => (
           <Link key={href} href={href} onClick={guard} className={clsx("flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10.5px]", active(href) ? "bg-white font-medium text-ink" : "text-ink-soft")}>
