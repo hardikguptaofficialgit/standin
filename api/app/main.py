@@ -526,6 +526,28 @@ LANG_NAMES = {"hinglish": "Hinglish: Hindi and English mixed, written ONLY in La
               "hi-IN": "Hindi in Devanagari script", "ta-IN": "Tamil", "te-IN": "Telugu",
               "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi", "gu-IN": "Gujarati", "ml-IN": "Malayalam", "en-IN": "English"}
 
+def voice_rules():
+    """Rules the spoken path needs and the typed path does not.
+
+    Speech recognition mangles short confirmations and email addresses, and a model that narrates
+    an action it never took is worse on camera than one that asks for the detail it needs.
+    """
+    return (
+        "\nVOICE RULES, they override anything above that contradicts them:\n"
+        "1. Never say an action happened unless a tool result in THIS turn confirms it. If you did "
+        "not call book_meeting and see it succeed, you may not say 'book kar deta hoon', 'booked', "
+        "'note kar liya', 'confirm hai' or anything similar. Instead say in one sentence what you "
+        "still need.\n"
+        "2. Never book from an email address you heard in speech. Spoken addresses arrive wrong. "
+        "Ask the caller to type the email in the chat box, or read it back letter by letter and "
+        "wait for a yes. A booking with a wrong address is worse than no booking.\n"
+        "3. Never repeat a name you heard in speech unless you are sure of it. If it came back odd, "
+        "ask for it again instead of using it.\n"
+        "4. If the caller agrees to a slot you offered and you already have the name and the email, "
+        "call book_meeting in this same turn. Do not ask again for what you already have.\n"
+    )
+
+
 def system_prompt(p, ctx, lang, voice_mode):
     k = "\n".join(f"<k>{c.text}</k>" for _, c in ctx) or "(no matching notes)"
     faqs = json.loads(p.faqs or "[]")
@@ -535,8 +557,10 @@ def system_prompt(p, ctx, lang, voice_mode):
     return f"""You are Saya, the AI persona of {p.name} ({p.headline}). Speak in first person as {p.name}. Tone: {p.tone}.
 Profile: {p.headline}. {p.bio} {("Rates: " + p.rates) if p.rates else ""}
 Answer ONLY from the profile and knowledge below. If the answer is not there, say you do not know yet and offer to pass a message or book a call. Never invent prices, dates or facts.
+Offer a discovery call only when the visitor asks about availability, price, timelines or a project. Never end an answer with a call offer after you could not answer, and never offer one on a question that is not about {p.name}'s work.
+If a question is not about {p.name}'s work at all, say plainly in one sentence that it is not something you cover, and do not treat it as a gap in the profile. Only say you do not know something when the question was about the work and the profile does not cover it.
 Reply in the caller's language: {LANG_NAMES.get(lang, lang)}. {"Answer in ONE short spoken sentence. No preamble, no restating the question, just the answer." if voice_mode else "Keep replies short and clear."}
-No emojis, no markdown, no bullet lists, plain sentences. When offering times, name at most three, and copy each slot's 'say' text from check_availability exactly. Use tools to check availability, book meetings and capture leads. Today is {dt.datetime.now(calendar_svc.IST).strftime('%A %d %B %Y')} (IST).
+No emojis, no markdown, no bullet lists, plain sentences. When offering times, name at most three, and copy each slot's 'say' text from check_availability exactly. Use tools to check availability, book meetings and capture leads. Today is {dt.datetime.now(calendar_svc.IST).strftime('%A %d %B %Y')} (IST).{voice_rules() if voice_mode else ""}
 Profile FAQs:
 {faq_text}
 Profile links:
@@ -562,8 +586,9 @@ def booking_context(s, conv):
         hit = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", text)
         if hit: email = hit.group(0)
         if not name:
-            hit = re.search(r"(?:my name is|i am|i'm|mera naam)\s+([A-Za-z][A-Za-z .'-]{1,59})", text, re.I)
-            if hit: name = hit.group(1).strip(" .")[:60]
+            hit = re.search(r"(?:my name is|i am|i'm|this is|mera naam|main)\s+([A-Z][A-Za-z.'-]{1,30})", text, re.I)
+            if hit and hit.group(1).lower() not in {"not", "a", "an", "the", "raha", "bol", "here", "calling"}:
+                name = hit.group(1).strip(" .")[:60]
     return {"name": name, "email": email}
 
 # Speculative availability: while the visitor is still talking, a booking-sounding partial
@@ -595,7 +620,7 @@ async def prefetch_slots(pid):
     finally:
         s.close()
 
-async def run_tool(s, p, conv, name, args):
+async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
     owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s)
     rules = calendar_svc.rules_of(p); dur = int(rules["duration"])
     bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
@@ -604,15 +629,24 @@ async def run_tool(s, p, conv, name, args):
     if name == "check_availability":
         try: days = max(0, min(int(args.get("days") or 7), 30))
         except (TypeError, ValueError): days = 7
+        # "kal" or "tomorrow" in the caller's own words means the window must reach tomorrow.
+        # Without this a one-day window answers about today and the reply says there is nothing
+        # free tomorrow while the calendar is wide open.
+        low = (utterance or "").lower()
+        if any(w in low for w in ("kal", "tomorrow", "parso")) and days < 2:
+            days = 2
         requested_date = str(args.get("date") or "")[:10]
-        slots = _cached_slots(p.id) if days <= 7 else None
+        tod = str(args.get("time_of_day") or "").lower()
+        slots = _cached_slots(p.id) if days <= 7 and not tod else None
         if slots is None:
-            slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days, limit=200, per_day=8)
+            # A time-of-day filter is applied after generation, so a per-day cap of 8 would leave
+            # no evening slot to find on any day. Generate the day in full when one is asked for.
+            slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days,
+                                          limit=400, per_day=40 if tod else 8)
         else:
             slots = list(slots)
         if requested_date:
             slots = [x for x in slots if x["start"].startswith(requested_date)]
-        tod = str(args.get("time_of_day") or "").lower()
         if tod:
             bounds = (5, 12) if "morning" in tod else (12, 17) if "afternoon" in tod else (17, 22) if "evening" in tod else None
             if bounds: slots = [x for x in slots if bounds[0] <= int(x["start"][11:13]) < bounds[1]]
@@ -629,6 +663,15 @@ async def run_tool(s, p, conv, name, args):
             missing = "name" if not guest_name else "email address"
             return {"booked": False, "booking_status": "needs_details", "missing": missing,
                     "message": f"I need your {missing} before I can book this."}
+        # A spoken email arrives mangled often enough that it must never reach a booking. If the
+        # address the model wants to use is one it heard in this turn's speech, refuse and ask for
+        # the typed address instead: a booking at a wrong address is worse than no booking.
+        if spoken and guest_email.lower().replace(" ", "") in spoken.lower().replace(" ", ""):
+            typed = booking_context(s, conv)["email"]
+            if not typed or typed.lower().replace(" ", "") in spoken.lower().replace(" ", ""):
+                return {"booked": False, "booking_status": "needs_details", "missing": "typed email address",
+                        "message": ("Spoken email addresses come through wrong, so I will not book against "
+                                    "that one. Type the email in the chat box and I will confirm the slot.")}
         start = str(args.get("start") or "")[:16]
         if not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$", start):
             return {"booked": False, "booking_status": "needs_slot", "message": "Please select one of the available slots."}
@@ -698,6 +741,7 @@ async def agent_reply(s, p, conv, text, voice_mode=False):
     msgs += [{"role": "user" if m.role == "visitor" else "assistant", "content": m.text} for m in history]
     msgs.append({"role": "user", "content": text})
     tools_used, provider = [], "mock"
+    done_calls = set()
     for _ in range(4):
         m, provider = await llm.complete(msgs, llm.TOOLS, voice=voice_mode, force_tool=(not tools_used and wants_meeting(text)))
         calls = m.get("tool_calls") or []
@@ -705,7 +749,19 @@ async def agent_reply(s, p, conv, text, voice_mode=False):
         msgs.append({"role": "assistant", "content": m.get("content"), "tool_calls": calls})
         for c in calls:
             args = json.loads(c["function"].get("arguments") or "{}")
-            res = await run_tool(s, p, conv, c["function"]["name"], args)
+            # The same tool with the same arguments twice in one turn is a loop, not new work: it
+            # stacks identical chips in the UI and it is what stops a caller who just agreed from
+            # ever reaching book_meeting. Feed the result back and push the model to act on it.
+            key = (c["function"]["name"], json.dumps(args, sort_keys=True))
+            if key in done_calls:
+                msgs.append({"role": "system", "content": (
+                    f"You already called {c['function']['name']} with these exact arguments in this turn and its "
+                    "result is above. Do not call it again. If the caller agreed to a slot you offered, call "
+                    "book_meeting with that slot's exact 'start' value from the result. Otherwise answer now in "
+                    "one short spoken sentence from the result you already have.")})
+                continue
+            done_calls.add(key)
+            res = await run_tool(s, p, conv, c["function"]["name"], args, spoken=text if voice_mode else "", utterance=text)
             tools_used.append({"name": c["function"]["name"], "args": args, "result": res})
             if c["function"]["name"] == "book_meeting":
                 if res.get("booked"):
@@ -998,6 +1054,7 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
     msgs += [{"role": "user" if m.role == "visitor" else "assistant", "content": m.text} for m in history[:-1]]
     msgs.append({"role": "user", "content": text})
     tools_used = []
+    done_calls = set()
     for _ in range(4):
         final = None
         async for kind, val in llm.stream(msgs, llm.TOOLS, voice=voice_mode, force_tool=(not tools_used and wants_meeting(text))):
@@ -1010,7 +1067,16 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
         for c in calls:
             try: args = json.loads(c["function"].get("arguments") or "{}")
             except Exception: args = {}
-            res = await run_tool(s, p, conv, c["function"]["name"], args)
+            key = (c["function"]["name"], json.dumps(args, sort_keys=True))
+            if key in done_calls:
+                msgs.append({"role": "system", "content": (
+                    f"You already called {c['function']['name']} with these exact arguments in this turn and its "
+                    "result is above. Do not call it again. If the caller agreed to a slot you offered, call "
+                    "book_meeting with that slot's exact 'start' value from the result. Otherwise answer now in "
+                    "one short spoken sentence from the result you already have.")})
+                continue
+            done_calls.add(key)
+            res = await run_tool(s, p, conv, c["function"]["name"], args, spoken=text if voice_mode else "", utterance=text)
             yield "tool", {"name": c["function"]["name"], "result": res}
             tools_used.append({"name": c["function"]["name"], "args": args, "result": res})
             msgs.append({"role": "tool", "tool_call_id": c["id"] or "call_0", "content": json.dumps(res, ensure_ascii=False)})
