@@ -241,6 +241,45 @@ Safety nets, all verified in Chrome with a fake microphone:
 
 ---
 
+## The two-minute microphone check
+
+Only a real room proves the microphone path. Do this once on the machine you will present from,
+before anything else, and keep the tab open afterwards.
+
+1. Start the API and the web app (commands above), then confirm the key resolved:
+   `curl -s localhost:8100/api/health` must show `"sarvam":"configured"`.
+2. Open <http://localhost:3100/p/hardik> and press **Talk**. The browser asks for the microphone
+   once. If it was denied earlier, click the lock in the address bar, set Microphone to Allow,
+   and reload.
+3. Say one full sentence and stop: *"Hi, main Ravi. Aapka rate kya hai?"*
+4. **Good looks like this, in this order.** Your words appear under the orb while you are still
+   speaking, and the final line lands within about 0.3 s of you stopping. Thinking shows for
+   about a second. Audio starts at about 0.9 s (the filler line), the answer's own voice at 2.5
+   to 3 s, and the answer is in the persona's cloned voice and names a real slot.
+5. **Bad looks like this, and here is what each one means.**
+   - Nothing appears at all: the socket never connected. Check the browser console for `/ws/stt`
+     and that `NEXT_PUBLIC_API_URL` points at port 8100.
+   - The transcript only appears about 2 s after you stop: the streaming socket failed and the
+     page fell back to the batch call. The API log says `streaming STT failed`.
+   - Words come back mangled or in the wrong language: microphone gain or distance. Use
+     headphones, speak about 20 cm from the mic, and say confirmations as full phrases.
+   - The answer is in a stock voice: the persona's clone did not resolve, and the response says
+     `voice.cloned: false` with the reason.
+   - You hear your own echo: speakers are feeding the microphone. Headphones.
+6. If the room is quiet and the automatic stop never fires, tap the square button. It ends the
+   turn with whatever transcript exists and answers immediately. That is the safety net, not a
+   failure.
+7. Run the same sentence a second time. The second turn is the honest latency; the first pays
+   for a cold connection.
+
+No microphone to hand? The same chain proves itself over HTTP, and prints the timings:
+
+```bash
+curl -s -X POST localhost:8100/api/p/hardik/voice -F audio=@sample.wav | python3 -m json.tool
+```
+
+---
+
 ## What is unfinished
 
 Stated plainly, because a judge should hear it from the repo and not from a question.

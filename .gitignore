@@ -14,3 +14,14 @@ shots/
 *.env
 gnani_live/*.wav
 gnani_live/*.json
+
+# Local recordings, logs and build output
+*.wav
+*.mp3
+*.m4a
+*.log
+*.zip
+*.bundle
+.pytest_cache/
+.DS_Store
+api/proxy.db

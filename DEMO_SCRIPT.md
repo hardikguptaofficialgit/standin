@@ -13,6 +13,13 @@ demo machine; see the latency table in [`README.md`](README.md).
 | 0:50-0:57 | Studio: conversations, leads, bookings, takeover toggle | "I see every conversation and can take over any time." |
 | 0:57-1:00 | Logo and URL | "Saya. Your voice, always on. Built on Sarvam." |
 
+## Before recording, the two-minute microphone check
+
+Run the checklist in the README under "The two-minute microphone check" on this machine, in this
+room, once. It is the only way to know the microphone path works here: one sentence in, a
+transcript in about 0.3 s, the answer's own voice at 2.5 to 3 s, in the cloned voice. If anything
+in that list comes back bad, fix it before rehearsing rather than on camera.
+
 ## Before recording
 
 - API on 8100, web on 3100, `GET /api/health` shows `"sarvam":"configured"` and
