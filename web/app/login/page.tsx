@@ -27,7 +27,7 @@ function Login() {
           <p className="mt-5 text-center text-[11.5px] text-ink-mute">Secure sign-in · No card required while in beta</p>
         </div>
         <div className="mt-6 space-y-2 text-center text-[12px] text-ink-mute">
-          <p>Voice by Gnani AI</p>
+          <p>Voice cloning built in</p>
           <ModelStack compact />
         </div>
       </div>

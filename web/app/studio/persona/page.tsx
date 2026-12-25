@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash, UploadSimple, FileText, CircleNotch } from "@phosphor-icons/react";
+import { Plus, Trash, UploadSimple, FileText, CircleNotch, Scan, Microphone } from "@phosphor-icons/react";
+import Link from "next/link";
 import { api, ACCENTS } from "@/lib/api";
 import { Card, Field } from "@/components/ui";
 import { AiImport } from "@/components/AiImport";
@@ -17,6 +18,7 @@ export default function PersonaPage() {
   const [saving, setSaving] = useState(false);
   const [docs, setDocs] = useState<any[] | null>(null);
   const [up, setUp] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(pick(p)), [f, p]);
   useUnsavedGuard(dirty);
   const loadDocs = () => api(`/api/personas/${p.id}/docs`).then(setDocs).catch(() => setDocs([]));
@@ -41,13 +43,24 @@ export default function PersonaPage() {
     setUp(true); const fd = new FormData(); fd.append("file", file);
     try { const r = await api(`/api/personas/${p.id}/docs`, { method: "POST", body: fd }); toast(`Indexed ${r.chunks} chunks from ${r.name}`); loadDocs(); } catch (e: any) { toast(e.message, "err"); } finally { setUp(false); }
   }
+  async function uploadScan(file?: File) {
+    if (!file) return; if (file.size > 10 * 1024 * 1024) { toast("Max 10 MB", "err"); return; }
+    setScanning(true); const fd = new FormData(); fd.append("file", file);
+    try {
+      const r = await api(`/api/personas/${p.id}/docs/scan`, { method: "POST", body: fd });
+      toast(r.engine === "sarvam-vision"
+        ? `Read ${r.pages || "the"} page(s) with Sarvam Vision: ${r.chunks} chunks${r.needs_review ? ", some pages need a second look" : ""}`
+        : `Read locally, needs a second look: ${r.chunks} chunks`);
+      loadDocs();
+    } catch (e: any) { toast(e.message, "err"); } finally { setScanning(false); }
+  }
   async function delDoc(name: string) { if (!confirm(`Remove ${name} from knowledge?`)) return; await api(`/api/personas/${p.id}/docs/${encodeURIComponent(name)}`, { method: "DELETE" }); toast("Removed"); loadDocs(); }
   const err = (k: string) => errs[k] && <p className="mt-1 text-[12px] text-peach-deep">{errs[k]}</p>;
   const row = (k: "faqs" | "links", i: number, patch: any) => set(k, f[k].map((x: any, j: number) => (j === i ? { ...x, ...patch } : x)));
 
   return (
     <Page title="Persona" sub="Who your Saya is and what it knows."
-      actions={<>{dirty && <span className="text-[12px] text-ink-mute">Unsaved changes</span>}
+      actions={<>{<Link href="/voice-start" className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[13px] text-ink-soft hover:text-ink"><Microphone size={13} />Build from a voice note</Link>}{dirty && <span className="text-[12px] text-ink-mute">Unsaved changes</span>}
         {dirty && <button onClick={() => { setF(pick(p)); setErrs({}); }} className="h-8 rounded-full px-3 text-[13px] text-ink-soft hover:text-ink">Discard</button>}
         <button onClick={save} disabled={!dirty || saving} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas disabled:opacity-40">{saving && <CircleNotch size={13} className="animate-spin" />}Save</button></>}>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
@@ -88,6 +101,8 @@ export default function PersonaPage() {
           <Card className="p-5">
             <div><h2 className="text-[15px] font-medium">Knowledge sources</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Saya uses these to answer visitors accurately.</p></div>
             <label className="clay-sm mt-4 flex min-h-10 cursor-pointer items-center justify-center gap-2 bg-white px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-canvas">{up ? <CircleNotch size={14} className="animate-spin" /> : <UploadSimple size={14} />}Upload PDF, Markdown or text<input type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} /></label>
+            <label className="clay-sm mt-2 flex min-h-10 cursor-pointer items-center justify-center gap-2 bg-white px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-canvas">{scanning ? <CircleNotch size={14} className="animate-spin" /> : <Scan size={14} />}Scan or handwritten (Sarvam Vision)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" className="hidden" onChange={(e) => uploadScan(e.target.files?.[0])} /></label>
+            <p className="mt-1.5 text-[11.5px] text-ink-mute">Scans, photos and Indic-script PDFs go through Sarvam Vision; everything else is read locally.</p>
             <div className="mt-4 space-y-2">
               {docs === null ? <div className="h-9 animate-pulse rounded-xl bg-ink/[0.05]" /> : docs.length === 0 ? <Empty icon={<FileText size={16} />} title="No documents yet" sub="Add a resume, portfolio or service menu, or import from your AI assistant." /> :
                 docs.map((d) => <div key={d.name} className="clay-pressed flex items-center gap-2 px-3 py-2 text-[12.5px]"><FileText size={14} className="text-ink-mute" /><span className="min-w-0 flex-1 truncate">{d.name}</span><span className="text-ink-mute">{d.chunks}</span>

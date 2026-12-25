@@ -74,6 +74,7 @@ export default function PublicPersona() {
   const [note, setNote] = useState("");
   const [bookingDraft, setBookingDraft] = useState<BookingDraft | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
+  const sttSocket = useRef<WebSocket | null>(null);
   const micStream = useRef<MediaStream | null>(null);
   const raf = useRef<number>(0);
   const callActive = useRef(false);
@@ -177,6 +178,34 @@ export default function PublicPersona() {
     try {
       const stream = micStream.current?.active ? micStream.current : await navigator.mediaDevices.getUserMedia({ audio: true });
       micStream.current = stream;
+      // Stream the mic to the server's Sarvam STT socket while the visitor is still talking, so the
+      // transcript is already in hand when they stop instead of costing a full round trip after.
+      const heard = { text: "", partial: "" };
+      let sttWs: WebSocket | null = null;
+      let pcmCtx: AudioContext | null = null;
+      try {
+        sttWs = new WebSocket(`${API.replace(/^http/, "ws")}/ws/stt/${handle}`);
+        sttSocket.current = sttWs;
+        sttWs.binaryType = "arraybuffer";
+        sttWs.onmessage = (ev) => {
+          try {
+            const m = JSON.parse(ev.data);
+            if (m.type === "final" && m.text) heard.text = m.text;
+            else if (m.type === "partial" && m.text) { heard.partial = m.text; setNote(`"${m.text}"`); }
+          } catch { /* ignore malformed frames */ }
+        };
+        pcmCtx = new AudioContext({ sampleRate: 16000 });
+        const pcmSrc = pcmCtx.createMediaStreamSource(stream);
+        const proc = pcmCtx.createScriptProcessor(4096, 1, 1);
+        proc.onaudioprocess = (ev) => {
+          if (!sttWs || sttWs.readyState !== WebSocket.OPEN) return;
+          const f = ev.inputBuffer.getChannelData(0);
+          const i16 = new Int16Array(f.length);
+          for (let i = 0; i < f.length; i++) i16[i] = Math.max(-1, Math.min(1, f[i])) * 0x7fff;
+          sttWs.send(i16.buffer);
+        };
+        pcmSrc.connect(proc); proc.connect(pcmCtx.destination);
+      } catch { /* streaming STT is best effort; the server still transcribes the clip */ }
       const ctx = new AudioContext(); const source = ctx.createMediaStreamSource(stream); const analyser = ctx.createAnalyser(); analyser.fftSize = 512; source.connect(analyser);
       const samples = new Uint8Array(analyser.frequencyBinCount); const chunks: Blob[] = [];
       const r = new MediaRecorder(stream); rec.current = r;
@@ -205,14 +234,23 @@ export default function PublicPersona() {
       r.onstop = async () => {
         cancelAnimationFrame(raf.current); if (turnStopTimer.current) window.clearTimeout(turnStopTimer.current); turnStopTimer.current = null;
         source.disconnect(); await ctx.close();
+        try {
+          // ask for the final transcript, give it a moment, then close
+          if (sttWs?.readyState === WebSocket.OPEN) sttWs.send("end");
+          await new Promise((r) => window.setTimeout(r, 1200));
+          sttWs?.close(); await pcmCtx?.close();
+        } catch { /* already gone */ }
         if (!callActive.current) { stream.getTracks().forEach((t) => t.stop()); if (micStream.current === stream) micStream.current = null; }
         setLevel(0);
-        if (!turnStarted.current || !chunks.length) {
+        const heardText = (heard.text || heard.partial).trim();
+        const captured = turnStarted.current && chunks.length > 0;
+        if (!captured && !heardText) {
           setOrb("idle");
           if (callActive.current) window.setTimeout(() => startTalk(), 300);
           return;
         }
-        await voiceTurn(new Blob(chunks, { type: r.mimeType }), "", () => { if (callActive.current) startTalk(); });
+        const blob = captured ? new Blob(chunks, { type: r.mimeType }) : new Blob([new Uint8Array(0)], { type: "audio/wav" });
+        await voiceTurn(blob, heardText, () => { if (callActive.current) startTalk(); });
       };
       r.start(); setOrb("listening");
       turnStarted.current = false; listen();
@@ -223,6 +261,7 @@ export default function PublicPersona() {
   function beginCall() { callActive.current = true; setNote("Live conversation on — pause briefly when you finish speaking."); startTalk(); }
   function endCall() {
     callActive.current = false; speechSynthesis?.cancel(); cancelAnimationFrame(raf.current);
+    try { if (sttSocket.current?.readyState === WebSocket.OPEN) sttSocket.current.send("end"); } catch { /* already closing */ }
     if (turnStopTimer.current) window.clearTimeout(turnStopTimer.current);
     if (rec.current?.state === "recording") rec.current.stop();
     micStream.current?.getTracks().forEach((t) => t.stop());
@@ -264,6 +303,7 @@ export default function PublicPersona() {
     const fd = new FormData();
     try { fd.append("audio", await encodeWav(blob), "turn.wav"); } catch { fd.append("audio", blob, "turn.webm"); }
     fd.append("conversation_id", cid); fd.append("text_hint", hint);
+    if (hint.trim()) fd.append("skip_stt", "1");
     const t0 = performance.now();
     let res: Response;
     try { res = await fetch(`${API}/api/p/${handle}/voice/stream`, { method: "POST", body: fd }); if (!res.ok || !res.body) throw 0; }
@@ -303,7 +343,7 @@ export default function PublicPersona() {
           else if (e.type === "done") {
             if (e.reply) setMsgs((m) => { const c = [...m]; c[c.length - 1] = { role: "persona", text: e.reply, tools: e.tools }; return c; });
             if (e.fallback?.length) setNote(`Fallback: ${e.fallback.join(", ")}`);
-            else if (mock) setNote("Demo voice (browser speech) until the Gnani key is set");
+            else if (mock) setNote("Demo voice (browser speech) until a voice provider key is set");
             const L = e.latency || {};
             if (L.total_ms >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: L.total_ms, mode: "voice" } }));
             setLat({ stt_ms: L.stt_ms, llm_ms: L.first_token_ms ? L.first_token_ms - L.stt_ms : L.llm_ms, tts_ms: L.first_audio_ms && L.first_sentence_ms ? Math.max(0, L.first_audio_ms - Math.min(L.first_sentence_ms, L.filler_ms || 1e9)) : 0,
@@ -328,7 +368,7 @@ export default function PublicPersona() {
       setCid(d.conversation_id); setLang(d.language || "");
       setMsgs((m) => [...m, { role: "visitor", text: d.transcript }, ...(d.reply ? [{ role: "persona" as const, text: d.reply, tools: d.tools }] : [])]);
       if (d.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null);
-      setNote(d.fallback?.length ? `Fallback: ${d.fallback.join(", ")}` : d.mock_tts ? "Demo voice (browser speech) until the Gnani key is set" : "");
+      setNote(d.fallback?.length ? `Fallback: ${d.fallback.join(", ")}` : d.mock_tts ? "Demo voice (browser speech) until a voice provider key is set" : "");
       const segs: string[] = d.segments?.length ? d.segments : d.audio ? [d.audio] : [];
       const first = await playQueue(d.reply, d.mock_tts ? [] : segs, d.language);
       if (d.latency) setLat({ ...d.latency, client_ms: Math.round(first - t0), first_audio_ms: Math.round(first - t0) });

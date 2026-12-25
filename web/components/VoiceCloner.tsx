@@ -74,7 +74,7 @@ export function VoiceCloner({ d, set, ensurePersona, script = "Hi, this is my vo
     setErr("");
     try {
       if (secs > 0 && secs < 5) {
-        setErr("Recording is too short. Gnani voice cloning requires at least 5 to 30 seconds.");
+        setErr("Recording is too short. Voice cloning needs at least 5 to 30 seconds.");
         return;
       }
 
@@ -101,7 +101,7 @@ export function VoiceCloner({ d, set, ensurePersona, script = "Hi, this is my vo
       setMsg(
         r.mock
           ? "Saved. Voice sample recorded."
-          : `Voice cloned from a ${Math.round(r.seconds || secs || 0)}s sample with Gnani Timbre.`
+          : `Voice cloned from a ${Math.round(r.seconds || secs || 0)}s sample into your persona's voice.`
       );
     } catch (e: any) {
       const m = e?.message || "";

@@ -166,7 +166,7 @@ function CalendarMockup() {
 const langs = ["English", "हिन्दी", "Hinglish", "தமிழ்", "मराठी", "తెలుగు", "ಕನ್ನಡ", "বাংলা"];
 
 const steps: [string, string, any][] = [
-  ["Record 30 seconds", "Read a paragraph aloud. Gnani Timbre clones your voice.", Microphone],
+  ["Record 30 seconds", "Read a paragraph aloud. It clones your voice.", Microphone],
   ["Add what you know", "Bio, rates, FAQs and docs. Unknowns become a message for you.", BookOpenText],
   ["Share your link", "It answers, qualifies and books from your Google Calendar.", CalendarCheck],
 ];
@@ -180,7 +180,7 @@ const events: [string, string, any, string][] = [
 ];
 
 const faqs: [string, string][] = [
-  ["Does it really sound like me?", "Yes. Your 30 second sample is cloned with Gnani Timbre. Callers hear your voice, in their language."],
+  ["Does it really sound like me?", "Yes. Your 30 second sample is cloned into your persona. Callers hear your voice, in their language."],
   ["What if it doesn't know an answer?", "It only answers from what you gave it. Anything else, it says so and saves a message for you."],
   ["Can I jump in?", "Any time. Open the dashboard, hit Take over, and you are replying live as yourself."],
   ["Which languages work?", "English, Hindi, Hinglish, Tamil, Marathi, Telugu, Kannada and Bengali, detected automatically."],
@@ -313,10 +313,10 @@ export default function Landing() {
       <footer className="pixel-section relative overflow-hidden border-t border-rule">
         <PixelField className="inset-0 opacity-45" />
         <div className={`${W} relative z-10 flex flex-col items-start justify-between gap-4 py-7 text-[12.5px] text-ink-mute sm:flex-row sm:items-center`}>
-          <div className="flex flex-wrap items-center gap-3"><Logo /><span>Built for the Gnani AI  Challenge</span></div>
+          <div className="flex flex-wrap items-center gap-3"><Logo /><span>Your AI persona, on call</span></div>
           <div className="flex items-center gap-5">
             <ModelStack />
-            <span className="flex items-center gap-2 border-l border-rule pl-5">Voice by <img src="https://cdn.prod.website-files.com/6848bfb15c1067d1b767ceb1/6a28e9711abd50da5dabc294_Layer_1.svg" alt="Gnani AI" className="h-5 w-auto" /></span>
+            <span className="border-l border-rule pl-5">Voice cloning built in</span>
             <Link href="/p/hardik" className="hover:text-ink">Demo</Link><Link href="/login" className="hover:text-ink">Sign in</Link>
           </div>
         </div>

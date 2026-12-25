@@ -3,8 +3,8 @@ import Image from "next/image";
 import { Suspense, useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowLeft, ChatCircle as MessageSquare, Hand, PaperPlaneRight as Send, PaperPlaneTilt } from "@phosphor-icons/react";
-import { api, connectWs } from "@/lib/api";
+import { ArrowLeft, ChatCircle as MessageSquare, Hand, Headphones, CircleNotch, PaperPlaneRight as Send, PaperPlaneTilt } from "@phosphor-icons/react";
+import { api, API, connectWs, token } from "@/lib/api";
 import { Button, Card, Pill } from "@/components/ui";
 import { useStudio, Page, Empty, Skeleton, ago } from "../ctx";
 
@@ -16,6 +16,9 @@ function Conversations() {
   const [sel, setSel] = useState<string>(sp.get("c") || "");
   const [conv, setConv] = useState<any>(null);
   const [reply, setReply] = useState("");
+  const [memo, setMemo] = useState<any>(null);
+  const [memoBusy, setMemoBusy] = useState(false);
+  const [memoAudio, setMemoAudio] = useState("");
   const loadConv = useCallback(async () => { if (sel) try { setConv(await api(`/api/conversations/${sel}`)); } catch { toast("Could not load conversation", "err"); } }, [sel]); // eslint-disable-line
   useEffect(() => {
     loadConv(); if (!sel) return;
@@ -28,6 +31,25 @@ function Conversations() {
     });
   }, [sel, loadConv]);
   useEffect(() => { if (!sel && ov?.conversations?.[0] && window.innerWidth >= 1024) setSel(ov.conversations[0].id); }, [ov, sel]);
+  useEffect(() => {
+    setMemo(null); setMemoAudio("");
+    if (!sel) return;
+    api(`/api/conversations/${sel}/debrief`).then(async (existing: any) => { setMemo(existing); setMemoAudio(await loadMemoAudio(existing.audio_url)); }).catch(() => {});
+  }, [sel]); // eslint-disable-line
+  async function loadMemoAudio(url?: string | null) {
+    if (!url) return "";
+    const r = await fetch(API + url, { headers: { Authorization: `Bearer ${token()}` } });
+    return r.ok ? URL.createObjectURL(await r.blob()) : "";
+  }
+  async function makeMemo() {
+    if (!sel) return;
+    setMemoBusy(true);
+    try {
+      const out = await api(`/api/conversations/${sel}/debrief`, { method: "POST" });
+      setMemo(out); setMemoAudio(await loadMemoAudio(out.audio_url));
+      toast(out.voice === "cloned" ? "Debrief ready, in your voice" : "Debrief ready");
+    } catch (e: any) { toast(e.message || "Could not write the debrief", "err"); } finally { setMemoBusy(false); }
+  }
   async function takeover(on: boolean) {
     const previous = !!conv?.takeover; setConv((current: any) => current ? { ...current, takeover: on } : current);
     try { await api(`/api/conversations/${sel}/takeover`, { method: "POST", body: JSON.stringify({ on }) }); toast(on ? "You are live in this chat" : "Handed back to Saya"); }
@@ -61,8 +83,16 @@ function Conversations() {
             {conv ? <>
               <div className="flex items-center justify-between border-b border-rule px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2"><button type="button" aria-label="Back to conversations" onClick={() => setSel("")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rule bg-white text-ink-soft lg:hidden"><ArrowLeft size={15} /></button><div className="min-w-0"><div className="truncate text-[14px] font-medium">{conv.visitor_name}</div><p className="mt-0.5 max-w-xl truncate text-[12.5px] text-ink-soft">{conv.summary}</p></div></div>
+                <div className="flex items-center gap-1.5">
+                <Button size="sm" variant="clay" onClick={makeMemo}><>{memoBusy ? <CircleNotch size={13} className="animate-spin" /> : <Headphones size={13} />}<span className="hidden sm:inline">{memo ? "Redo debrief" : "Voice debrief"}</span></></Button>
                 <Button size="sm" variant={conv.takeover ? "mint" : "primary"} onClick={() => takeover(!conv.takeover)}><Hand size={13} /><span className="hidden sm:inline">{conv.takeover ? "Hand back to Saya" : "Take over"}</span><span className="sm:hidden">{conv.takeover ? "Hand back" : "Take over"}</span></Button>
+                </div>
               </div>
+              {memo && <div className="border-b border-rule bg-paper-2/70 px-4 py-2.5">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-mute"><Headphones size={13} />Debrief{memo.voice ? <span className="font-normal">· {memo.voice === "cloned" ? "your voice" : "stock voice"}</span> : null}</div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">{memo.text}</p>
+                {memoAudio && <audio controls src={memoAudio} className="mt-1.5 h-8 w-full" />}
+              </div>}
               <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-scroll overscroll-contain p-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>{conv.messages.map((m: any) => (
                 <motion.div key={m.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={m.role === "visitor" ? "flex justify-start" : "flex justify-end"}>
                   <div className="max-w-[75%]">
