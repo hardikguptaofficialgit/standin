@@ -666,6 +666,29 @@ export default function PublicPersona() {
 }
 
 type Slot = { start: string; label: string };
+
+// The API speaks IST. Everything a visitor reads is shown on their own clock, and the calendar
+// file carries the same instant.
+const IST = "+05:30";
+const slotInstant = (start: string) => new Date(`${start}:00${IST}`);
+const zoneLabel = (date: Date) => { if (-date.getTimezoneOffset() === 330) return "IST"; try { return new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(date).find((part) => part.type === "timeZoneName")?.value || ""; } catch { return ""; } };
+const inIst = (date: Date) => -date.getTimezoneOffset() === 330;
+const visitorZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "your timezone"; } catch { return "your timezone"; } };
+const fmtLocalTime = (date: Date) => date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const fmtLocalDay = (date: Date) => date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+const icsStamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+function calendarFile({ start, minutes, name, email, topic }: { start: string; minutes: number; name: string; email: string; topic: string }) {
+  const from = slotInstant(start);
+  const to = new Date(from.getTime() + minutes * 60000);
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Saya//booking//EN", "BEGIN:VEVENT",
+    `UID:${icsStamp(from)}-${Math.random().toString(36).slice(2, 8)}@saya.ai`,
+    `DTSTAMP:${icsStamp(new Date())}`, `DTSTART:${icsStamp(from)}`, `DTEND:${icsStamp(to)}`,
+    `SUMMARY:${topic || `Call with ${name}`}`.replace(/\n/g, " "),
+    `DESCRIPTION:Booked through ${name}'s Saya.`.replace(/\n/g, " "),
+    `ATTENDEE;CN=${name}:mailto:${email}`, "END:VEVENT", "END:VCALENDAR"];
+  return new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+}
 function BookPanel({ handle, first, conversationId }: { handle: string; first: string; conversationId: string }) {
   const cacheKey = `saya-slots-${handle}`;
   const [data, setData] = useState<{ minutes: number; slots: Slot[] } | null>(() => {
@@ -687,17 +710,38 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
     catch (x: any) { setState({ err: String(x?.message || "Could not book.") }); load(); setPick(""); }
   }
   if (!data) return <div className="grid flex-1 place-items-center"><div className="text-center"><div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-rule border-t-ink" /><p className="mt-2 text-[12px] text-ink-mute">Checking available times…</p></div></div>;
-  if (state.done) return (
-    <div className="grid flex-1 place-items-center p-6 text-center">
-      <div><div className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-mint text-mint-deep"><Check size={18} weight="bold" /></div>
-        <h3 className="display mt-3 text-[24px]">You&rsquo;re booked.</h3>
-        <p className="mt-1 text-[13px] text-ink-soft">{state.done} with {first}, {data.minutes} min. An invite is on its way to {f.email}.</p></div>
+  if (state.done) {
+    const from = pick ? slotInstant(pick) : null;
+    return (
+    <div data-lenis-prevent="true" className="saya-scrollbar grid flex-1 place-items-start overflow-y-auto p-4">
+      <div className="mx-auto w-full max-w-[440px]">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-mint text-mint-deep"><Check size={16} weight="bold" /></span>
+          <div><h3 className="display text-[20px] leading-tight">You&rsquo;re booked.</h3>
+            <p className="text-[12.5px] text-ink-soft">{f.email ? `Details are in your calendar file below.` : "Save the time below."}</p></div>
+        </div>
+        <dl className="mt-3 divide-y divide-rule/70 rounded-2xl border border-rule/70 bg-white/70 text-[13px]">
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">When</dt>
+            <dd className="text-right font-medium">{from ? `${fmtLocalDay(from)}, ${fmtLocalTime(from)} ${zoneLabel(from)}` : state.done}
+              {from && !inIst(from) && <span className="block text-[11.5px] font-normal text-ink-mute">Hardik&rsquo;s calendar says {state.done}</span>}</dd></div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">For</dt><dd className="font-medium tnum">{data.minutes} minutes</dd></div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">With</dt><dd className="font-medium">{first}</dd></div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">Going to</dt><dd className="max-w-[62%] truncate font-medium">{f.email || "no address given"}</dd></div>
+        </dl>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <a download="saya-call.ics" href={from ? URL.createObjectURL(calendarFile({ start: pick, minutes: data.minutes, name: f.name || "Guest", email: f.email, topic: f.topic })) : undefined}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><CalendarCheck size={13} />Add to calendar</a>
+          <button type="button" onClick={() => setState({})} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium">Book another time</button>
+        </div>
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">If that time stops working, ask {first}&rsquo;s Saya in the chat and it will find another one. Keep the calendar file and you always have the details.</p>
+      </div>
     </div>);
+  }
   return (
     <div data-lenis-prevent="true" className="saya-scrollbar relative grid min-h-0 flex-1 gap-4 overflow-y-scroll overscroll-contain p-4 md:grid-cols-[minmax(0,1fr)_260px] [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
       {loading && <div className="pointer-events-none absolute right-4 top-3 z-10 rounded-full border border-rule bg-white/85 px-2.5 py-1 text-[11px] text-ink-mute">Updating times…</div>}
       <div>
-        <div className="flex items-baseline justify-between"><h3 className="text-[15px] font-medium">Pick a time</h3><span className="flex items-center gap-1 text-[12px] text-ink-mute"><Clock size={12} />{data.minutes} min, IST</span></div>
+        <div className="flex items-baseline justify-between"><h3 className="text-[15px] font-medium">Pick a time</h3><span className="flex items-center gap-1 text-[12px] text-ink-mute"><Clock size={12} />{data.minutes} min · {visitorZone().split("/").pop()?.replace(/_/g, " ")}</span></div>
         {days.length === 0 ? <p className="mt-6 text-[13px] text-ink-mute">No open times this week. Ask in chat and {first} will get back to you.</p> : <>
           <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
             {days.map((d) => (
