@@ -713,8 +713,8 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
   if (state.done) {
     const from = pick ? slotInstant(pick) : null;
     return (
-    <div data-lenis-prevent="true" className="saya-scrollbar grid flex-1 place-items-start overflow-y-auto p-4">
-      <div className="mx-auto w-full max-w-[440px]">
+    <div data-lenis-prevent="true" className="saya-scrollbar flex flex-1 items-start overflow-y-auto p-4">
+      <div className="w-full max-w-[400px]">
         <div className="flex items-center gap-2.5">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-mint text-mint-deep"><Check size={16} weight="bold" /></span>
           <div><h3 className="display text-[20px] leading-tight">You&rsquo;re booked.</h3>
@@ -725,8 +725,8 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
             <dd className="text-right font-medium">{from ? `${fmtLocalDay(from)}, ${fmtLocalTime(from)} ${zoneLabel(from)}` : state.done}
               {from && !inIst(from) && <span className="block text-[11.5px] font-normal text-ink-mute">Hardik&rsquo;s calendar says {state.done}</span>}</dd></div>
           <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">For</dt><dd className="font-medium tnum">{data.minutes} minutes</dd></div>
-          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">With</dt><dd className="font-medium">{first}</dd></div>
-          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">Going to</dt><dd className="max-w-[62%] truncate font-medium">{f.email || "no address given"}</dd></div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">With</dt>
+            <dd className="max-w-[62%] text-right font-medium">{first}{f.email && <span className="block truncate text-[11.5px] font-normal text-ink-mute">{f.email}</span>}</dd></div>
         </dl>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <a download="saya-call.ics" href={from ? URL.createObjectURL(calendarFile({ start: pick, minutes: data.minutes, name: f.name || "Guest", email: f.email, topic: f.topic })) : undefined}
