@@ -614,7 +614,7 @@ def no_unchecked_calendar_facts(reply: str, tools, language: str) -> str:
     calendar. On the spoken path there is no chance to correct it, so a reply that names a day or
     a time with no check_availability behind it is replaced by a sentence that says it is checking.
     """
-    if not reply or any(t.get("name") == "check_availability" for t in (tools or [])):
+    if not reply or any(t.get("name") in ("check_availability", "book_meeting") for t in (tools or [])):
         return reply
     if not TIME_CLAIM.search(reply):
         return reply
