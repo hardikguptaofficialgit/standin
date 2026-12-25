@@ -406,7 +406,7 @@ export default function PublicPersona() {
   const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
   const askable = (p.faqs || []).map((faq) => faq.q).filter(Boolean).slice(0, 3);
   if (!askable.length) askable.push("What do you work on?", "What do you charge?", "Can we book a call?");
-  const TABS = [["chat", "Chat", MessageSquare], ["voice", "Talk", AudioLines], ["book", "Book", CalendarCheck]] as const;
+  const TABS = [["chat", "Chat", MessageSquare], ["voice", "Talk", AudioLines]] as const;
   const latestBookingMessage = [...msgs].reverse().find((message) => (message.tools || []).some((tool: any) => tool.name === "check_availability" || tool.name === "book_meeting"));
   const bookingComplete = !!latestBookingMessage?.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked);
   const latestAvailabilityIndex = [...msgs].map((message, index) => ({ message, index })).reverse().find(({ message }) => (message.tools || []).some((tool: any) => tool.name === "check_availability" && (tool.result?.slots || []).length > 0))?.index ?? -1;
@@ -605,6 +605,10 @@ export default function PublicPersona() {
                 </button>
               ))}
             </div>
+            <button onClick={() => setMode("book")} aria-pressed={mode === "book"}
+              className={`ml-1.5 flex h-7 items-center gap-1.5 rounded-[10px] px-3 text-[12.5px] font-medium transition-colors ${mode === "book" ? "bg-ink text-canvas" : "hairline bg-white/70 text-ink hover:bg-white"}`}>
+              <CalendarCheck size={13} />Book a call
+            </button>
           </div>
           <div className="hair-t" />
 
