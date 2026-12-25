@@ -59,6 +59,7 @@ export default function PublicPersona() {
   const { handle } = useParams<{ handle: string }>();
   const [p, setP] = useState<Persona | null>(null);
   const [mode, setMode] = useState<"chat" | "voice" | "book">("chat");
+  const [copied, setCopied] = useState(false);
   const [mobileActionOpen, setMobileActionOpen] = useState(false);
   const [mobileMode, setMobileMode] = useState<"chat" | "voice" | "book" | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -85,7 +86,7 @@ export default function PublicPersona() {
   const bookingSubmitLock = useRef(false);
   const skipConversationPersist = useRef(false);
 
-  useEffect(() => { api<Persona>(`/api/p/${handle}`).then(setP).catch(() => setErr("This Saya does not exist.")); }, [handle]);
+  useEffect(() => { api<Persona>(`/api/p/${handle}`).then((persona) => { setP(persona); if (persona.has_voice) setMode("voice"); }).catch(() => setErr("This Saya does not exist.")); }, [handle]);
   useEffect(() => {
     if (!handle || typeof window === "undefined") return;
     const key = `saya-public-conversation-v1:${handle}`;
@@ -383,6 +384,9 @@ export default function PublicPersona() {
   const initials = p.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
   const avatarImage = p.avatar_url ? `${API}${p.avatar_url}` : profileAvatarUrl(p.name, p.avatar_seed);
   const share = typeof window !== "undefined" ? window.location.href : "";
+  const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
+  const languageLine = spoken.length ? `${spoken.length} languages` : "2 languages";
+  const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
   const TABS = [["chat", "Chat", MessageSquare], ["voice", "Talk", AudioLines], ["book", "Book", CalendarCheck]] as const;
   const latestBookingMessage = [...msgs].reverse().find((message) => (message.tools || []).some((tool: any) => tool.name === "check_availability" || tool.name === "book_meeting"));
   const bookingComplete = !!latestBookingMessage?.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked);
@@ -406,36 +410,60 @@ export default function PublicPersona() {
   const modeContent = mode === "book" ? <BookPanel handle={handle} first={first} conversationId={cid} />
     : mode === "voice" ? (
       <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain bg-paper-2/30 p-3 [touch-action:pan-y] md:p-6" onWheel={(event) => event.stopPropagation()}>
-        <div className="glass mx-auto flex min-h-full w-full max-w-[560px] flex-col items-center justify-start gap-4 rounded-[30px] p-6 pb-8 md:p-8">
-          <Orb size={150} state={orb} level={level} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
-          <div className="text-center">
-            <div className="text-[15px] font-medium">{{ idle: callActive.current ? "Your turn" : "Start a live conversation", listening: "Listening", thinking: "Thinking", speaking: `${first} is speaking` }[orb]}</div>
-            <div className="mt-0.5 text-[12.5px] text-ink-mute">{callActive.current ? "Just speak. Saya sends your turn after a short pause." : "Speak in any Indian language."} {lang && `Detected: ${LANG[lang] || lang}`}</div>
-            {lat && <div className="mt-2 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
-              <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
-            {note && <div className="mt-1.5 text-[11px] text-ink-mute">{note}</div>}
-          {latestVoiceSlots.length > 0 && !bookingDraft && !bookingComplete && <div className="w-full max-w-lg"><SlotPicker slots={latestVoiceSlots} onConfirm={chooseSlot} disabled={busy} /></div>}
-          {bookingDraft && <div className="w-full max-w-lg"><BookingDetailsForm draft={bookingDraft} onSubmit={submitBooking} disabled={busy} /></div>}
+        <div className="glass mx-auto flex min-h-full w-full max-w-[600px] flex-col rounded-[30px] p-5 md:p-7">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-mute">Live voice</span>
+            <span className="text-[11.5px] text-ink-mute">{lang ? `Hearing ${LANG[lang] || lang}` : "Speaks " + spokenList}</span>
           </div>
-          <motion.button aria-label={callActive.current ? "End live conversation" : "Start live conversation"} whileTap={{ scale: 0.94 }} onClick={() => callActive.current ? endCall() : beginCall()}
-            className="grid h-12 w-12 place-items-center rounded-full text-white" style={{ background: orb === "listening" ? accent.deep : "var(--color-ink)" }}>
-            {callActive.current ? <Square size={16} /> : <Mic size={18} />}
-          </motion.button>
-          {err && <p className="text-[12.5px] text-peach-deep">{err}</p>}
-          <div className="mt-2 w-full max-w-lg space-y-1.5">{msgs.slice(-2).map((m, i) => <p key={i} className={m.role === "visitor" ? "text-right text-[13px] text-ink-mute" : "text-[13px]"}>{m.text}</p>)}</div>
+
+          <div className="flex flex-1 flex-col items-center justify-center py-6">
+            <div className="relative">
+              <span className={`absolute inset-0 rounded-full transition-opacity duration-300 ${orb === "listening" ? "opacity-100" : "opacity-0"}`} style={{ boxShadow: `0 0 0 ${8 + level * 26}px ${accent.soft}33` }} />
+              <Orb size={168} state={orb} level={level} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
+            </div>
+            <div className="mt-5 text-center">
+              <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}`, listening: "Listening", thinking: "Thinking", speaking: `${first} is speaking` }[orb]}</div>
+              <div className="mx-auto mt-1 max-w-[320px] text-[12.5px] leading-relaxed text-ink-soft">
+                {callActive.current ? "Speak naturally. Your turn is sent after a short pause." : `Ask about work, rates or a meeting. ${first} answers in your language.`}
+              </div>
+            </div>
+
+            <div className="mt-5 min-h-[76px] w-full max-w-[440px] space-y-2">
+              {msgs.length === 0 && <p className="text-center text-[12px] text-ink-mute">Try “Aapka rate kitna hai?” in Hindi, or anything in Tamil, Telugu or English.</p>}
+              {msgs.slice(-2).map((m, i) => (
+                <p key={i} className={m.role === "visitor" ? "ml-auto max-w-[92%] rounded-2xl rounded-br-md bg-ink px-3 py-2 text-right text-[13px] leading-relaxed text-canvas" : "mr-auto max-w-[92%] rounded-2xl rounded-bl-md bg-white/80 px-3 py-2 text-[13px] leading-relaxed text-ink"}>{m.text}</p>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center">
+            {note && <div className="mb-2 text-center text-[11.5px] text-ink-mute">{note}</div>}
+            <motion.button aria-label={callActive.current ? "End live conversation" : "Start live conversation"} whileTap={{ scale: 0.94 }} onClick={() => callActive.current ? endCall() : beginCall()}
+              className="grid h-14 w-14 place-items-center rounded-full text-white shadow-[0_8px_20px_oklch(22%_0.025_285/0.18)]" style={{ background: orb === "listening" ? accent.deep : "var(--color-ink)" }}>
+              {callActive.current ? <Square size={18} /> : <Mic size={20} />}
+            </motion.button>
+            <div className="mt-2 text-[11.5px] text-ink-mute">{callActive.current ? "Tap to end" : "Tap to start"}</div>
+            {lat && <div className="mt-3 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
+              <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
+            {err && <p className="mt-2 text-center text-[12.5px] text-peach-deep">{err}</p>}
+          </div>
+
+          {latestVoiceSlots.length > 0 && !bookingDraft && !bookingComplete && <div className="mt-4 w-full"><SlotPicker slots={latestVoiceSlots} onConfirm={chooseSlot} disabled={busy} /></div>}
+          {bookingDraft && <div className="mt-4 w-full"><BookingDetailsForm draft={bookingDraft} onSubmit={submitBooking} disabled={busy} /></div>}
         </div>
       </div>
     ) : (
       <>
         <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 space-y-3 overflow-y-scroll overscroll-contain px-3 py-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           {msgs.length === 0 && (
-            <div className="mx-auto mt-10 max-w-sm text-center">
+            <div className="mx-auto grid min-h-[calc(100%-0.5rem)] max-w-sm place-content-center text-center">
               <div className="mx-auto w-fit"><Orb size={64} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} /></div>
               <h2 className="display mt-2 text-[26px] leading-tight">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
               <p className="mt-1 text-[13px] text-ink-soft">Ask about work, rates or availability. I can book a call. English, Hindi, Hinglish and more.</p>
               <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {["Aapka rate kitna hai?", "Can we book a call this week?", "What do you work on?"].map((q) => <button key={q} onClick={() => send(q)} className="hairline h-7 rounded-full bg-white/80 px-3 text-[12.5px] text-ink-soft hover:bg-white hover:text-ink">{q}</button>)}
               </div>
+              {p.has_voice && <button onClick={() => setMode("voice")} className="mt-4 inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas"><AudioLines size={14} />Talk instead of typing</button>}
             </div>
           )}
           <AnimatePresence initial={false}>
@@ -472,7 +500,10 @@ export default function PublicPersona() {
         <div className="mx-auto flex h-12 w-[min(1040px,calc(100%-2rem))] items-center justify-between">
           <Logo />
           <span className="flex items-center gap-1.5">
-            <span className="mr-2 hidden font-mono text-[12px] text-ink-mute sm:inline">saya.ai/{p.handle}</span>
+            <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(share); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* clipboard can be blocked */ } }}
+              className="mr-2 hidden items-center gap-1 rounded-full border border-rule/70 bg-white/70 px-2.5 py-1 font-mono text-[11.5px] text-ink-soft transition hover:bg-white hover:text-ink sm:flex">
+              saya.ai/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
+            </button>
             {[["linkedin", "LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url="], ["x", "X", "https://x.com/intent/post?url="], ["whatsapp", "WhatsApp", "https://wa.me/?text="]].map(([k, n, u]) => (
               <a key={k} aria-label={`Share on ${n}`} target="_blank" rel="noreferrer" href={u + encodeURIComponent(share)} className="hairline grid h-7 w-7 place-items-center rounded-full bg-white/80 hover:bg-white"><Image src={`/brands/${k}.svg`} alt="" width={13} height={13} /></a>
             ))}
@@ -487,16 +518,17 @@ export default function PublicPersona() {
               <div className="min-w-0">
                 <h1 className="display truncate text-[22px] leading-tight">{p.name}</h1>
                 <p className="truncate text-[12.5px] text-ink-soft">{p.headline}</p>
+                <p className="mt-1 truncate text-[11.5px] text-ink-mute">Speaks {spokenList}</p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               <Pill tone={human ? "peach" : "mint"}>{human ? `${first} joined` : "Online now"}</Pill>
               {p.has_voice && <Pill tone="lilac">Own voice</Pill>}
-              <Pill tone="sky">{(p.languages || []).length || 2}+ languages</Pill>
+              <Pill tone="sky">{languageLine}</Pill>
             </div>
+            <button onClick={() => setMode("book")} className="mt-3 hidden h-9 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-canvas hover:bg-ink-soft lg:flex"><CalendarCheck size={14} />Book a call</button>
             {p.bio && <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-relaxed text-ink-soft">{p.bio}</p>}
             {p.rates && <div className="clay-pressed mt-3 px-3 py-2.5 text-[13px]"><div className="eyebrow mb-0.5">Rates</div>{p.rates}</div>}
-            <button onClick={() => setMode("book")} className="mt-3 hidden h-9 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-canvas hover:bg-ink-soft lg:flex"><CalendarCheck size={14} />Book a call</button>
           </div>
           {p.links.length > 0 && <div className="glass space-y-1 p-3">
             {p.links.map((l) => (
