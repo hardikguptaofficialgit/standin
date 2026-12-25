@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, debrief, sarvam_ai, vision_docs, voice_first
+from app import config, debrief, language, sarvam_ai, vision_docs, voice_first
 from sqlalchemy import select
 
 from app.db import SessionLocal, Conversation, Message, Persona
@@ -472,3 +472,110 @@ def test_debrief_memo_falls_back_to_the_transcript(monkeypatch):
     body = r.json()
     assert body["engine"] == "transcript"
     assert "Kal shaam call kar sakte hain?" in body["text"]
+
+
+# ------------------------------------------------------------------ answer shape
+def test_tidy_drops_preamble_and_markdown():
+    from app.answer_style import tidy
+    assert tidy("Sure! **Rates** start at 25,000 rupees per week.") == "Rates start at 25,000 rupees per week."
+    assert tidy("Great question, of course I can help.") == "I can help."
+    assert tidy("As an AI, I do not know.") == "I do not know."
+
+
+def test_tidy_shortens_at_a_sentence_boundary():
+    from app.answer_style import tidy
+    long = " ".join(["This is one full sentence about the work." for _ in range(20)])
+    short = tidy(long)
+    assert len(short) <= 700
+    assert short.endswith(".")
+
+
+def test_tidy_voice_is_shorter_than_chat():
+    from app.answer_style import tidy
+    text = " ".join(["This sentence is about the rates and the work I take on." for _ in range(10)])
+    assert len(tidy(text, voice=True)) <= 420 < len(tidy(text, voice=False))
+
+
+def test_tidy_never_invents_text():
+    from app.answer_style import tidy
+    assert tidy("") == ""
+    assert tidy("   ") == ""
+    assert tidy("Kal shaam 6 baje free hoon.") == "Kal shaam 6 baje free hoon."
+
+
+# ---- the owner reads a conversation in their own language -------------------
+
+def test_owner_view_is_untouched_when_languages_match():
+    view = asyncio.run(language.for_owner("Kal call kar lete hain", "hi-IN", "hi"))
+    assert view["translated"] is False and view["note"] == ""
+    assert view["text"] == "Kal call kar lete hain"
+
+
+def test_unsupported_pair_shows_the_visitors_words_and_says_so(monkeypatch):
+    monkeypatch.setattr(language.sarvam_ai, "available", lambda: True)
+    view = asyncio.run(language.for_owner("Bonjour, je cherche un dev", "fr-FR", "hi"))
+    assert view["translated"] is False
+    assert view["text"] == "Bonjour, je cherche un dev"
+    assert "fr" in view["note"].lower() or "French" in view["note"]
+
+
+def test_a_translation_that_fails_never_answers_in_the_wrong_language(monkeypatch):
+    monkeypatch.setattr(language.sarvam_ai, "available", lambda: True)
+
+    async def broken(text, source, target):
+        raise RuntimeError("sarvam down")
+
+    view = asyncio.run(language.for_owner("Naan oru developer", "ta-IN", "hi", translate=broken))
+    assert view["translated"] is False and view["text"] == "Naan oru developer"
+    assert "did not come through" in view["note"]
+
+
+def test_a_translation_in_the_wrong_script_is_rejected(monkeypatch):
+    monkeypatch.setattr(language.sarvam_ai, "available", lambda: True)
+
+    async def english_back(text, source, target):
+        return "I am a developer"
+
+    view = asyncio.run(language.for_owner("Naan oru developer", "ta-IN", "hi", translate=english_back))
+    assert view["translated"] is False and "did not come through" in view["note"]
+
+
+def test_a_good_translation_is_kept_and_marked_translated(monkeypatch):
+    monkeypatch.setattr(language.sarvam_ai, "available", lambda: True)
+
+    async def good(text, source, target):
+        return "\u092e\u0948\u0902 \u090f\u0915 \u0921\u0947\u0935\u0932\u092a\u0930 \u0939\u0942\u0901"
+
+    view = asyncio.run(language.for_owner("Naan oru developer", "ta-IN", "hi", translate=good))
+    assert view["translated"] is True and view["note"] == ""
+    assert view["language"] == "hi"
+
+
+def test_the_self_referring_clause_is_dropped_and_the_offer_kept():
+    from app.answer_style import tidy
+    out = tidy("I do not know that yet. I can pass your message to you or book a free 30 minute discovery call if you would like to discuss it.")
+    assert "pass your message" not in out
+    assert "book a free 30 minute discovery call" in out
+    assert out.startswith("I do not know that yet.")
+
+
+def test_a_repeated_offer_or_second_ask_is_dropped():
+    from app.answer_style import tidy
+    out = tidy("I build full-stack web apps. I can book a free 30 minute discovery call to discuss the scope. Would you like me to check available slots?")
+    assert out.count("discovery call") == 1
+    assert "available slots" not in out
+
+
+def test_the_bare_pass_a_message_clause_goes_too():
+    from app.answer_style import tidy
+    out = tidy("I do not yet have details on Shopify, so I can pass a message or book a free 30 minute discovery call to discuss it.")
+    assert "pass a message" not in out
+    assert "book a free 30 minute discovery call" in out
+
+
+def test_the_varied_self_referring_clause_and_a_repeat_ask_are_dropped():
+    from app.answer_style import tidy
+    out = tidy("I build full-stack web apps, but I do not yet have details on Shopify. I can pass your requirement to you or book a free 30 minute discovery call to discuss scope. Would you like me to check availability for a call?")
+    assert "to you" not in out
+    assert "book a free 30 minute discovery call" in out
+    assert "Would you like me to check" not in out

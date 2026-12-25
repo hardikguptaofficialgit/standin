@@ -73,6 +73,11 @@ export default function PublicPersona() {
   const [err, setErr] = useState("");
   const [lat, setLat] = useState<{ stt_ms: number; llm_ms: number; tts_ms: number; total_ms: number; client_ms: number; first_audio_ms: number } | null>(null);
   const [note, setNote] = useState("");
+  const [status, setStatus] = useState<{ label: string; since: number } | null>(null);
+  const [failed, setFailed] = useState<{ text: string } | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const [, setTick] = useState(0);
   const [bookingDraft, setBookingDraft] = useState<BookingDraft | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const sttSocket = useRef<WebSocket | null>(null);
@@ -108,7 +113,8 @@ export default function PublicPersona() {
     if (!cid && !msgs.length && !bookingDraft) return;
     try { localStorage.setItem(`saya-public-conversation-v1:${handle}`, JSON.stringify({ conversationId: cid, messages: msgs, bookingDraft, savedAt: Date.now() } satisfies ConversationSnapshot)); } catch { /* a full or disabled storage must not interrupt chat */ }
   }, [handle, cid, msgs, bookingDraft]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
+  useEffect(() => { if (atBottom) end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy, atBottom]);
+  useEffect(() => { if (!busy) return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [busy]);
   useEffect(() => {
     const locked = mobileActionOpen || !!mobileMode;
     if (!locked) return;
@@ -141,7 +147,8 @@ export default function PublicPersona() {
     if (!t.trim() || busy) return;
     const requestStarted = performance.now();
     const streamId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-    setMsgs((m) => [...m, { role: "visitor", text: t }, { role: "persona", text: "", id: streamId }]); setText(""); setBusy(true);
+    setMsgs((m) => [...m, { role: "visitor", text: t }, { role: "persona", text: "", id: streamId }]); setText(""); setBusy(true); setFailed(null);
+    setStatus({ label: "Thinking", since: performance.now() });
     try {
       const response = await fetch(`${API}/api/p/${handle}/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: JSON.stringify({ text: t, conversation_id: cid }) });
       if (!response.ok || !response.body) throw new Error("The conversation could not be reached.");
@@ -154,14 +161,18 @@ export default function PublicPersona() {
           const line = pending.slice(0, newline).trim(); pending = pending.slice(newline + 1); if (!line) continue;
           const event = JSON.parse(line);
           if (event.type === "conversation") setCid(event.conversation_id);
-          else if (event.type === "text") setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], text: `${next[index].text}${event.delta}` }; return next; });
-          else if (event.type === "tool") tools = [...tools, { name: event.name, result: event.result }];
-          else if (event.type === "done") { setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
+          else if (event.type === "text") { setStatus((current) => current && current.label === "Writing" ? current : { label: "Writing the answer", since: current?.since || performance.now() }); setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], text: `${next[index].text}${event.delta}` }; return next; }); }
+          else if (event.type === "tool") { tools = [...tools, { name: event.name, result: event.result }]; setStatus((current) => ({ label: event.name === "check_availability" ? "Checking the calendar" : event.name === "book_meeting" ? "Booking the meeting" : "Saving your details", since: current?.since || performance.now() })); }
+          else if (event.type === "done") { setStatus(null); setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
       }
-    } catch (error: any) { setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index >= 0) next[index] = { ...next[index], role: "persona", text: error?.message || "Something went wrong. Please try again." }; return next; }); }
-    finally { setBusy(false); }
+    } catch (error: any) {
+      setStatus(null);
+      setFailed({ text: t });
+      setMsgs((messages) => messages.filter((message) => !(message.id === streamId && !message.text)));
+    }
+    finally { setBusy(false); setStatus(null); }
   }
 
   function meter(stream: MediaStream | null, el?: HTMLAudioElement) {
@@ -470,7 +481,12 @@ export default function PublicPersona() {
       </div>
     ) : (
       <>
-        <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 space-y-3 overflow-y-scroll overscroll-contain px-3 py-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+        <div data-lenis-prevent="true" className="saya-scrollbar relative min-h-0 flex-1 space-y-3 overflow-y-scroll overscroll-contain px-3 py-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}
+          onScroll={(event) => { const el = event.currentTarget; setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80); }}>
+          {msgs.length > 30 && !showAll && (
+            <button onClick={() => setShowAll(true)} className="mx-auto block rounded-full border border-rule bg-white/80 px-3 py-1 text-[12px] text-ink-soft hover:text-ink">
+              Show the {msgs.length - 30} earlier message{msgs.length - 30 > 1 ? "s" : ""}
+            </button>)}
           {msgs.length === 0 && (
             <div className="mx-auto grid min-h-[calc(100%-0.5rem)] max-w-sm place-content-center text-center">
               <div className="mx-auto w-fit"><Orb size={64} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} /></div>
@@ -483,7 +499,7 @@ export default function PublicPersona() {
             </div>
           )}
           <AnimatePresence initial={false}>
-            {msgs.map((m, i) => {
+            {(showAll ? msgs : msgs.slice(-30)).map((m, i) => {
               // Keep an empty assistant message as the streaming target in state,
               // but never render it as a second empty chat bubble beside the
               // dedicated typing indicator below.
@@ -498,9 +514,24 @@ export default function PublicPersona() {
               </motion.div>;
             })}
           </AnimatePresence>
-          {busy && <div role="status" aria-label="Saya is responding" className="hairline flex w-fit gap-1 rounded-2xl bg-[#fbfbfd] px-3.5 py-3">{[0, 1, 2].map((i) => <motion.span key={i} className="h-1.5 w-1.5 rounded-full bg-ink-mute" animate={{ y: [0, -3, 0] }} transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }} />)}</div>}
+          {busy && (
+            <div role="status" className="hairline flex w-fit items-center gap-2 rounded-2xl bg-[#fbfbfd] px-3.5 py-2.5 text-[12.5px] text-ink-soft">
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-rule border-t-ink" />
+              {status?.label || "Thinking"}
+              {status ? <span className="tnum text-ink-mute">{Math.max(0, Math.round((performance.now() - status.since) / 1000))}s</span> : null}
+            </div>)}
+          {failed && !busy && (
+            <div className="hairline flex w-fit items-center gap-2 rounded-2xl bg-white/80 px-3.5 py-2.5 text-[12.5px]">
+              <span className="text-ink-soft">That answer did not come through.</span>
+              <button onClick={() => { const text = failed.text; setFailed(null); setMsgs((messages) => { const next = [...messages]; while (next.length && next[next.length - 1].role !== "visitor") next.pop(); next.pop(); return next; }); send(text); }} className="rounded-full bg-ink px-3 py-1 text-[12px] font-medium text-canvas">Try again</button>
+            </div>)}
           {bookingDraft && <BookingDetailsForm draft={bookingDraft} onSubmit={submitBooking} disabled={busy} />}
           <div ref={end} />
+          {!atBottom && msgs.length > 3 && !bookingDraft && (
+            <div className="pointer-events-none sticky bottom-0 z-10 flex justify-center pb-1 pt-6">
+              <button onClick={() => { setAtBottom(true); end.current?.scrollIntoView({ behavior: "smooth" }); }}
+                className="pointer-events-auto rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-canvas shadow-[0_4px_14px_rgba(23,23,26,0.22)]">Jump to latest</button>
+            </div>)}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="clay-sm m-1 flex items-center gap-1 bg-white p-1">
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${first}...`} className="h-9 flex-1 bg-transparent px-3 text-[13.5px] outline-none placeholder:text-ink-mute" />

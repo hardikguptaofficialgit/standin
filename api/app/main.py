@@ -11,8 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
-from . import config, rag, llm, voice, calendar_svc, storage
+from . import config, rag, llm, voice, calendar_svc, storage, language
 from . import sarvam_ai, voice_first, vision_docs, debrief
+from .answer_style import tidy
 from .db import SessionLocal, Owner, Persona, Chunk, DocumentAsset, Conversation, Message, Lead, Booking, AuthSession, row, now, avatar_marker
 
 import logging
@@ -836,9 +837,9 @@ async def handle_turn(s, p, conv, text, voice_mode=False):
         return None, [], "owner", []
     reply, tools, provider, sources = await agent_reply(s, p, conv, text, voice_mode)
     log.info("chat_stage=agent_reply latency_ms=%s provider=%s", round((time.perf_counter() - turn_started) * 1000), provider)
-    reply = repair_slots(plain(reply), tools)
+    reply = repair_slots(tidy(plain(reply), voice=voice_mode), tools)
     if reply and conv.language in LANG_NAMES and not matches_lang(reply, conv.language):
-        reply = repair_slots(plain(await rewrite_lang(reply, conv.language) or reply), tools)
+        reply = repair_slots(tidy(plain(await rewrite_lang(reply, conv.language) or reply), voice=voice_mode), tools)
     persona_message = Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": tools, "provider": provider, "sources": sources})); s.add(persona_message)
     s.commit()
     log.info("chat_stage=response_saved latency_ms=%s", round((time.perf_counter() - turn_started) * 1000))
@@ -997,7 +998,7 @@ async def chat_stream(handle: str, b: ChatIn):
                 reply_parts = reply_parts or ["Sorry, I missed that. Could you try again?"]
                 info = {"content": "".join(reply_parts), "tools": tools_used, "provider": "fallback", "sources": []}
             info = info or {"content": "".join(reply_parts), "tools": tools_used, "provider": "fallback", "sources": []}
-            reply = repair_slots(plain(info.get("content") or "".join(reply_parts)), info.get("tools", tools_used))
+            reply = repair_slots(tidy(plain(info.get("content") or "".join(reply_parts))), info.get("tools", tools_used))
             persona_message = Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "sources": info.get("sources", [])})); s.add(persona_message); s.commit()
             await hub.send(conv.id, {"type": "message", "id": persona_message.id, "role": "persona", "text": reply, "tools": info.get("tools", tools_used)})
             yield json.dumps({"type": "done", "reply": reply, "tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "conversation_id": conv.id, "takeover": bool(conv.takeover)}, ensure_ascii=False) + "\n"
@@ -1197,7 +1198,7 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
             while (item := await out.get()) is not None:
                 yield ev(item)
             info = await llm_task; await worker
-            reply = repair_slots(plain(info["content"]), info["tools"])
+            reply = repair_slots(tidy(plain(info["content"]), voice=True), info["tools"])
             s.add(Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": info["tools"], "provider": info["provider"], "sources": info["sources"], "latency": lat})))
             s.commit()
             await hub.send(conv.id, {"type": "message", "role": "persona", "text": reply, "tools": info["tools"]})
@@ -1344,11 +1345,19 @@ def overview(pid: str, o=Depends(current_owner), s=Depends(db)):
             "bookings": [row(b) for b in s.scalars(select(Booking).where(Booking.persona_id == pid).order_by(Booking.start))]}
 
 @app.get("/api/conversations/{cid}")
-def conversation(cid: str, o=Depends(current_owner), s=Depends(db)):
+async def conversation(cid: str, read_in: str = "", o=Depends(current_owner), s=Depends(db)):
     c = s.get(Conversation, cid)
     if not c: raise HTTPException(404)
     owned(s, c.persona_id, o)
-    return row(c) | {"messages": [row(m) | {"meta": json.loads(m.meta)} for m in c.messages]}
+    persona = s.get(Persona, c.persona_id)
+    # read_in wins, then the owner's saved reading language, then their first configured language.
+    target = language.app_code(read_in) or (getattr(persona, "read_language", "") or "") or language.owner_language(persona)
+    before = [m.meta for m in c.messages]
+    owner_read = await language.for_conversation(c.messages, c.language, target)
+    if [m.meta for m in c.messages] != before:
+        s.commit()
+    return row(c) | {"read_language": target, "owner_read": owner_read,
+                     "messages": [row(m) | {"meta": json.loads(m.meta)} for m in c.messages]}
 
 class TakeoverIn(BaseModel):
     on: bool

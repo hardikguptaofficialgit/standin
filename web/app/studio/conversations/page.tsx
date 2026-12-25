@@ -8,6 +8,8 @@ import { api, API, connectWs, token } from "@/lib/api";
 import { Button, Card, Pill } from "@/components/ui";
 import { useStudio, Page, Empty, Skeleton, ago } from "../ctx";
 
+const READ_LANGS: [string, string][] = [["en", "English"], ["hi", "Hindi"], ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["kn", "Kannada"], ["ml", "Malayalam"], ["mr", "Marathi"], ["gu", "Gujarati"], ["pa", "Punjabi"], ["or", "Odia"], ["as", "Assamese"], ["ur", "Urdu"]];
+
 export default function ConversationsPage() { return <Suspense><Conversations /></Suspense>; }
 
 function Conversations() {
@@ -19,7 +21,10 @@ function Conversations() {
   const [memo, setMemo] = useState<any>(null);
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoAudio, setMemoAudio] = useState("");
-  const loadConv = useCallback(async () => { if (sel) try { setConv(await api(`/api/conversations/${sel}`)); } catch { toast("Could not load conversation", "err"); } }, [sel]); // eslint-disable-line
+  const [readIn, setReadIn] = useState("");
+  useEffect(() => { const saved = localStorage.getItem("saya-read-language"); if (saved) setReadIn(saved); }, []);
+  const reads: Record<string, any> = Object.fromEntries((conv?.owner_read || []).map((entry: any) => [entry.message_id, entry]));
+  const loadConv = useCallback(async () => { if (sel) try { setConv(await api(`/api/conversations/${sel}${readIn ? `?read_in=${readIn}` : ""}`)); } catch { toast("Could not load conversation", "err"); } }, [sel, readIn]); // eslint-disable-line
   useEffect(() => {
     loadConv(); if (!sel) return;
     return connectWs(`/ws/conversations/${sel}`, (event) => {
@@ -85,6 +90,14 @@ function Conversations() {
                 <div className="flex min-w-0 items-center gap-2"><button type="button" aria-label="Back to conversations" onClick={() => setSel("")} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rule bg-white text-ink-soft lg:hidden"><ArrowLeft size={15} /></button><div className="min-w-0"><div className="truncate text-[14px] font-medium">{conv.visitor_name}</div><p className="mt-0.5 max-w-xl truncate text-[12.5px] text-ink-soft">{conv.summary}</p></div></div>
                 <div className="flex items-center gap-1.5">
                 <Button size="sm" variant="clay" onClick={makeMemo}><>{memoBusy ? <CircleNotch size={13} className="animate-spin" /> : <Headphones size={13} />}<span className="hidden sm:inline">{memo ? "Redo debrief" : "Voice debrief"}</span></></Button>
+                <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-mute" title="Read this conversation in your language">
+                  Read in
+                  <select value={readIn} onChange={(event) => { setReadIn(event.target.value); localStorage.setItem("saya-read-language", event.target.value); }}
+                    className="hairline h-7 shrink-0 rounded-full bg-white/80 px-2 text-[11.5px] text-ink">
+                    <option value="">Default</option>
+                    {READ_LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                  </select>
+                </label>
                 <Button size="sm" variant={conv.takeover ? "mint" : "primary"} onClick={() => takeover(!conv.takeover)}><Hand size={13} /><span className="hidden sm:inline">{conv.takeover ? "Hand back to Saya" : "Take over"}</span><span className="sm:hidden">{conv.takeover ? "Hand back" : "Take over"}</span></Button>
                 </div>
               </div>
@@ -97,7 +110,9 @@ function Conversations() {
                 <motion.div key={m.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={m.role === "visitor" ? "flex justify-start" : "flex justify-end"}>
                   <div className="max-w-[75%]">
                     <div className="mb-0.5 text-[11px] text-ink-mute">{m.role === "visitor" ? conv.visitor_name : m.role === "owner" ? "You" : `Saya${m.meta?.provider ? " · " + m.meta.provider : ""}`}</div>
-                    <div className={`rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed ${m.role === "visitor" ? "clay-pressed" : m.role === "owner" ? "bg-peach" : "bg-ink text-canvas"}`}>{m.text}</div>
+                    <div className={`rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed ${m.role === "visitor" ? "clay-pressed" : m.role === "owner" ? "bg-peach" : "bg-ink text-canvas"}`}>{m.role === "visitor" && reads[m.id]?.translated ? reads[m.id].text : m.text}</div>
+                    {m.role === "visitor" && reads[m.id]?.translated && <div className="mt-1 text-[11px] leading-snug text-ink-mute">In their words: {m.text}</div>}
+                    {m.role === "visitor" && reads[m.id] && !reads[m.id].translated && reads[m.id].note && <div className="mt-1 text-[11px] leading-snug text-ink-mute">{reads[m.id].note}</div>}
                     {m.meta?.tools?.length > 0 && <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">{m.meta.tools.map((t: any, i: number) => <Pill key={i} tone="sky">{t.name}</Pill>)}</div>}
                   </div>
                 </motion.div>))}</div>
