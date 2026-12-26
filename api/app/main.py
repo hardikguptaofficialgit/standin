@@ -7,7 +7,7 @@ import secrets
 import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid
 from collections import defaultdict
 import httpx
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, WebSocket, WebSocketDisconnect, Depends, BackgroundTasks
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, Response, WebSocket, WebSocketDisconnect, Depends, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, field_validator
@@ -601,7 +601,7 @@ class QuestionIn(BaseModel):
     asker_name: str = ""
 
 @app.post("/api/p/{handle}/questions", status_code=201)
-def ask_question(handle: str, b: QuestionIn, request: Request, background: BackgroundTasks, s=Depends(db)):
+def ask_question(handle: str, b: QuestionIn, request: Request, background: BackgroundTasks, response: Response, s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p or not p.published: raise HTTPException(404, "not found")
     text = " ".join(redact_contact(b.text or "").split())[:1000].strip()
@@ -638,8 +638,10 @@ def ask_question(handle: str, b: QuestionIn, request: Request, background: Backg
                            language=(b.language or "")[:12], status="open", asked_count=1)
     s.add(q); s.commit()
     if p.owner_id:
-        owner_row = s.get(Owner, p.owner_id)
-        if owner_row: background.add_task(notify.question_arrived, owner_row, p, text)
+        # TEMPORARY: synchronous while the Gmail send permission is being verified, so the outcome
+        # can be read from the response. Back to a background task once it is known to work.
+        result = notify.question_arrived(p.owner_id, p.name, text)
+        response.headers["X-Notify"] = f"{result.get('reason', '')}:{result.get('status', '')}"
     return {"id": q.id, "status": q.status, "asked_count": q.asked_count,
             "created_at": q.created_at.isoformat() + "Z", "duplicate": False}
 
@@ -778,7 +780,7 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
     s.add(Lead(persona_id=p.id, conversation_id=b.conversation_id or "direct", name=name, contact=email, intent=topic or "Booked a meeting"))
     s.commit()
     # Sent after the response so a slow mail provider never delays a visitor's confirmation.
-    background.add_task(notify.booking_arrived, owner, p, name, email, calendar_svc.label(st), topic,
+    background.add_task(notify.booking_arrived, owner.id, p.name, name, email, calendar_svc.label(st), topic,
                         not str(ev).startswith("mock-"))
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
@@ -1136,7 +1138,7 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
                              "cancel_token": booking.cancel_token}
     if name == "capture_lead":
         s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=args.get("name", ""), contact=args.get("contact", ""), intent=args.get("intent", "")))
-        if owner: notify.lead_arrived(owner, p, str(args.get("name", "")), str(args.get("contact", "")), str(args.get("intent", "")))
+        if owner: notify.lead_arrived(owner.id, p.name, str(args.get("name", "")), str(args.get("contact", "")), str(args.get("intent", "")))
         if conv.visitor_name in ("", "Visitor", "Voice caller") and args.get("name"): conv.visitor_name = args["name"][:60]
         s.commit()
         return {"saved": True}

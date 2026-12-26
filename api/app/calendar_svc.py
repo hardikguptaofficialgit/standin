@@ -190,6 +190,17 @@ class GoogleCalendar(MockCalendar):
                         headers=self._h(), json=body, timeout=15)
         r.raise_for_status(); return True
 
+def google_access_token(owner, session=None) -> str:
+    """A live access token for this owner, refreshing and persisting it when it has expired.
+
+    Shared by the calendar and by Gmail: both ride the same Google grant, so a token refreshed in
+    one place must be saved where the other will find it.
+    """
+    cal = for_owner(owner, session)
+    if not getattr(cal, "connected", False): return ""
+    try: return cal._token() or ""
+    except Exception: return ""
+
 def for_owner(owner, session=None):
     if owner and owner.google_tokens:
         try:
