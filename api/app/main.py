@@ -687,21 +687,22 @@ LANG_NAMES = {"hinglish": "Hinglish: Hindi and English mixed, written ONLY in La
 # silently the moment the prompt is reworded.
 UNANSWERED_MARKERS = (
     "i do not know", "i don't know", "i do not have that", "i don't have that",
-    "not something i cover", "i cannot answer that", "i can't answer that",
+    "i cannot answer that", "i can't answer that",
     "i have no information", "i do not have information", "i don't have information",
     "\u092e\u0941\u091d\u0947 \u0928\u0939\u0940\u0902 \u092a\u0924\u093e", "\u091c\u093e\u0928\u0915\u093e\u0930\u0940 \u0928\u0939\u0940\u0902 \u0939\u0948",
     "pata nahi", "nahi pata", "jaankari nahi",
 )
 
 def is_unanswered(reply: str, tools=None) -> bool:
-    """True when the answer admits it does not know. A turn that used a tool is never one of
-    these: it did something, so it has something to report."""
-    if any(t.get("name") in ("book_meeting", "check_availability", "capture_lead") for t in (tools or [])):
-        return False
-    low = (reply or "").lower()
+    """True when the reply is a refusal rather than an answer.
+
+    The reply decides, not the tool list: a stray availability check does not turn "I do not know
+    that yet" into an answer. A reply that answered something and then hedged is not a gap either,
+    and tidy() drops the stray hedge before this runs. An off-topic sentence is not a gap in the
+    profile, so it is not on the marker list.
+    """
+    low = (reply or "").lower().strip()
     if not any(marker in low for marker in UNANSWERED_MARKERS): return False
-    # A reply that answered and then hedged is not a gap, and a stray hedge is dropped before this
-    # runs. Only a reply that is essentially the refusal counts as unanswered.
     rest = low
     for marker in UNANSWERED_MARKERS: rest = rest.replace(marker, " ")
     rest = re.sub(r"[^0-9a-z\u0900-\u0dff]+", " ", rest).strip()
