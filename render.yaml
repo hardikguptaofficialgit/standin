@@ -14,7 +14,7 @@ services:
       - key: EMBED_MODEL
         value: hash
       - key: ALLOW_DEV_LOGIN
-        value: "1"
+        value: "0"
       - key: RATE_LIMIT_PER_MIN
         value: "30"
       - key: SARVAM_API_KEY
