@@ -19,6 +19,14 @@ services:
         value: "30"
       - key: SARVAM_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        value: "566513574182-fjsq7qgkm0i7loden1t0eutphd8iki1r.apps.googleusercontent.com"
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: "https://standin-api-gb6v.onrender.com/api/auth/google/callback"
+      - key: ALLOWED_EMAILS
+        value: "hardikgupta8792@gmail.com"
       - key: CORS_ORIGINS
         value: "https://standin.takealookatmy.cv,https://standin-web-izok.onrender.com"
       - key: WEB_ORIGIN
