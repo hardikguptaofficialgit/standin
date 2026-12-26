@@ -1233,7 +1233,7 @@ async def chat_stream(handle: str, b: ChatIn):
             reply = repair_slots(tidy(plain(info.get("content") or "".join(reply_parts))), info.get("tools", tools_used))
             persona_message = Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "sources": info.get("sources", [])})); s.add(persona_message); s.commit()
             await hub.send(conv.id, {"type": "message", "id": persona_message.id, "role": "persona", "text": reply, "tools": info.get("tools", tools_used)})
-            yield json.dumps({"type": "done", "reply": reply, "tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "conversation_id": conv.id, "takeover": bool(conv.takeover), "unanswered": is_unanswered(reply, info.get("tools", tools_used))}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done", "reply": reply, "tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "conversation_id": conv.id, "takeover": bool(conv.takeover), "sources": info.get("sources") or [], "unanswered": is_unanswered(reply, info.get("tools", tools_used))}, ensure_ascii=False) + "\n"
             asyncio.create_task(refresh_conversation_summary(conv.id))
         finally:
             s.close()
