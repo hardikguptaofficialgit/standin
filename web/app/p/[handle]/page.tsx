@@ -644,7 +644,7 @@ export default function PublicPersona() {
         </div>
       </div>
       <div className="reveal mx-auto grid w-[min(1320px,calc(100%-1.5rem))] gap-3 pt-3 lg:h-[calc(100dvh-3rem)] lg:min-h-0 lg:grid-cols-[296px_minmax(0,1fr)] lg:overflow-hidden">
-        <aside data-lenis-prevent="true" className="saya-scrollbar space-y-3 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+        <aside data-lenis-prevent="true" className="saya-scrollbar order-2 space-y-3 lg:order-1 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           <div className="glass p-5">
             <div className="flex items-center gap-3">
               {avatarImage
@@ -693,7 +693,7 @@ export default function PublicPersona() {
             <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{p.faqs.slice(0, 4).map((f) => <button key={f.q} onClick={() => { setMode("chat"); send(f.q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{f.q}</button>)}</div></div>}
         </aside>
 
-        <section className="glass hidden min-h-[520px] min-h-0 flex-col p-2 lg:flex lg:h-full">
+        <section className="glass order-1 hidden min-h-0 min-w-0 flex-col p-2 lg:order-2 lg:flex lg:h-full">
           <div className="flex items-center justify-between px-3 pb-2 pt-1">
             <span className="text-[12.5px] text-ink-mute">{first}&rsquo;s Saya</span>
             <div className="flex items-center gap-2.5">
@@ -701,7 +701,7 @@ export default function PublicPersona() {
                 languages the owner actually speaks, then the rest of what Saya can answer in. */}
             <label className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-mute">
               <Languages size={13} />
-              <span>{lang ? "Answering in" : "Answer in"}</span>
+              <span className="hidden sm:inline">{lang ? "Answering in" : "Answer in"}</span>
               <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
                 aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
                 className="hairline h-7 rounded-full bg-white/80 px-2 pr-1 text-[11.5px] text-ink-soft">
@@ -735,12 +735,22 @@ export default function PublicPersona() {
       </div>
       <div className="lg:hidden">
         <AnimatePresence>
-          {!mobileActionOpen && !mobileMode && <motion.button
-            initial={{ opacity: 0, scale: .8, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} whileTap={{ scale: .94 }}
-            type="button" aria-label="Open connection actions" onClick={() => setMobileActionOpen(true)}
-            className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-ink text-canvas shadow-[0_10px_25px_oklch(22%_0.025_285/0.2)]">
-            <SquaresFour size={21} weight="fill" />
-          </motion.button>}
+          {!mobileActionOpen && !mobileMode && <motion.div
+            initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .25 }}
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-canvas/92 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl">
+            {/* On a phone the profile reads first, so the product itself gets a named bar instead of a
+                floating icon a visitor has to guess at. Each action opens the same surface as desktop. */}
+            <div className="mx-auto flex max-w-[520px] items-center gap-2">
+              <button type="button" onClick={() => { setMode("voice"); setMobileMode("voice"); }}
+                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ink text-[13.5px] font-medium text-canvas active:scale-[.99]">
+                <AudioLines size={15} />Talk to {first}&rsquo;s Saya
+              </button>
+              <button type="button" onClick={() => { setMode("chat"); setMobileMode("chat"); }}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white/80 px-4 text-[13px] font-medium text-ink"><MessageSquare size={14} />Chat</button>
+              <button type="button" onClick={() => { setMode("book"); setMobileMode("book"); }}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white/80 px-4 text-[13px] font-medium text-ink"><CalendarCheck size={14} />Book</button>
+            </div>
+          </motion.div>}
         </AnimatePresence>
 
         <AnimatePresence>
