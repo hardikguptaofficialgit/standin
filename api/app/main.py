@@ -494,6 +494,38 @@ def public_avatar(handle: str, s=Depends(db)):
     media = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(ext, "application/octet-stream")
     return Response(storage.get(path), media_type=media, headers={"Cache-Control": "public, max-age=3600"})
 
+# ---------------- warm-up ----------------
+# The first model call of the day can sit for many seconds while the provider wakes up, and on a
+# demo the first call is the one on camera. This makes that call here instead, off camera, and
+# reports how long each piece took. Cheap on purpose: one short completion and one short TTS chunk.
+_warm = {"at": 0.0, "result": None}
+
+@app.post("/api/warm")
+@app.get("/api/warm")
+async def warm():
+    if time.time() - _warm["at"] < 10 and _warm["result"]:
+        return {**_warm["result"], "cached": True}
+    out = {"ok": True}
+    t0 = time.perf_counter()
+    try:
+        await asyncio.wait_for(llm.complete([{"role": "user", "content": "Say hi in one word."}], voice=True), timeout=45)
+    except Exception as e:
+        out["ok"] = False; out["llm_error"] = type(e).__name__
+    out["llm_ms"] = round((time.perf_counter() - t0) * 1000)
+    t1 = time.perf_counter()
+    try:
+        async def _first_chunk():
+            async for pcm in voice.tts_stream("Hi.", "en-IN", ""):
+                if pcm: return len(pcm)
+            return 0
+        if not await asyncio.wait_for(_first_chunk(), timeout=30): out["ok"] = False; out["tts_error"] = "no audio"
+    except Exception as e:
+        out["ok"] = False; out["tts_error"] = type(e).__name__
+    out["tts_ms"] = round((time.perf_counter() - t1) * 1000)
+    out["cached"] = False
+    _warm.update(at=time.time(), result=out)
+    return out
+
 # ---------------- questions a visitor asked that Saya could not answer ----------------
 # The visitor types this, so it is untrusted: contact details are stripped before anything is
 # stored, the text is capped, and both the write and the counter are rate-limited.
