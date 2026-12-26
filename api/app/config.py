@@ -125,6 +125,10 @@ MAX_AUDIO_BYTES = int(os.getenv("MAX_AUDIO_BYTES", str(8 * 1024 * 1024)))
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", str(3 * 1024 * 1024)))
 MAX_DOC_BYTES = int(os.getenv("MAX_DOC_BYTES", str(10 * 1024 * 1024)))
 MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "1500"))
+# A voice call is a real call, so it has real limits and the page states them. Both are enforced
+# here, not in the browser, so a stale tab or a hand-built request cannot talk past them.
+CALL_MAX_MINUTES = int(os.getenv("CALL_MAX_MINUTES", "10"))     # hard cap per conversation
+CALL_SILENCE_SECONDS = int(os.getenv("CALL_SILENCE_SECONDS", "45"))  # no audio this long ends it
 SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
 DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "2"))
 DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "2"))

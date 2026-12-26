@@ -494,6 +494,25 @@ def public_avatar(handle: str, s=Depends(db)):
     media = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(ext, "application/octet-stream")
     return Response(storage.get(path), media_type=media, headers={"Cache-Control": "public, max-age=3600"})
 
+def call_expired(conv) -> bool:
+    """True once a voice call has run past its hard cap. Measured from the conversation's start."""
+    if not conv or not conv.created_at: return False
+    return (dt.datetime.utcnow() - conv.created_at).total_seconds() > config.CALL_MAX_MINUTES * 60
+
+@app.get("/api/p/{handle}/top-questions")
+def top_questions(handle: str, limit: int = 5, s=Depends(db)):
+    """The questions visitors actually ask, in order. Public, so only the redacted text and a
+    count leave the building: no ids, no conversation, no language, no name."""
+    p = s.scalar(select(Persona).where(Persona.handle == handle))
+    if not p: raise HTTPException(404, "not found")
+    try: limit = max(1, min(int(limit), 20))
+    except (TypeError, ValueError): limit = 5
+    rows = list(s.scalars(select(UnansweredQuestion).where(UnansweredQuestion.persona_id == p.id,
+                                                           UnansweredQuestion.status == "open")
+                          .order_by(UnansweredQuestion.asked_count.desc(),
+                                    UnansweredQuestion.last_asked_at.desc()).limit(limit)))
+    return {"questions": [{"text": r.text, "asked_count": r.asked_count} for r in rows]}
+
 # ---------------- warm-up ----------------
 # The first model call of the day can sit for many seconds while the provider wakes up, and on a
 # demo the first call is the one on camera. This makes that call here instead, off camera, and
@@ -1058,6 +1077,7 @@ async def ws_stt(ws: WebSocket, handle: str):
     try:
         async with _websockets.connect(url, additional_headers={"api-subscription-key": config.SARVAM_API_KEY},
                                        open_timeout=10, close_timeout=3) as up:
+            last_audio = {"t": time.time()}
             async def pump_up():
                 started = False
                 while True:
@@ -1072,6 +1092,7 @@ async def ws_stt(ws: WebSocket, handle: str):
                         return
                     chunk = msg.get("bytes")
                     if chunk:
+                        last_audio["t"] = time.time()
                         if not started:
                             await up.send(json.dumps({"event": "speech_start"})); started = True
                         await up.send(json.dumps({"event": "audio_input", "audio": base64.b64encode(chunk).decode()}))
@@ -1092,9 +1113,23 @@ async def ws_stt(ws: WebSocket, handle: str):
                     elif ev == "transcript.final":
                         await ws.send_json({"type": "final", "text": js.get("text", ""), "language": js.get("language", "")})
                         return
+            async def silence_watch():
+                """A call with no sound in it is over. Enforced here so a stale tab cannot hold it open."""
+                while True:
+                    await asyncio.sleep(5)
+                    if time.time() - last_audio["t"] > config.CALL_SILENCE_SECONDS:
+                        try:
+                            await ws.send_json({"type": "call_ended", "reason": "silence",
+                                                "notice": f"No sound for {config.CALL_SILENCE_SECONDS} seconds, so the call ended."})
+                        except Exception: pass
+                        try: await ws.close()
+                        except Exception: pass
+                        return
             up_task = asyncio.create_task(pump_up())
             down_task = asyncio.create_task(pump_down())
+            watch_task = asyncio.create_task(silence_watch())
             await up_task                      # browser finished speaking
+            watch_task.cancel()
             try: await asyncio.wait_for(down_task, timeout=4)   # give the final transcript a moment
             except Exception: down_task.cancel()
     except WebSocketDisconnect:
@@ -1184,6 +1219,9 @@ async def voice_turn(handle: str, audio: UploadFile = File(...), conversation_id
         return {"conversation_id": conversation_id, "transcript": "", "reply": "", "audio": None,
                 "segments": [], "notice": "I did not catch that. Try again, a little closer to the mic."}
     conv = get_conv(s, p, conversation_id, "Voice caller", "voice"); conv.channel = "voice"
+    if call_expired(conv):
+        return {"reply": "", "takeover": False, "call_ended": "time",
+                "notice": f"This call reached its {config.CALL_MAX_MINUTES} minute limit. Start a new call to keep going."}
     conv.language = voice_lang(text, r); s.commit()
     # Which language the Twyn is read back in: the caller's choice for this turn, then the owner's
     # saved reading language, then the language of the conversation. A language the owner has not
@@ -1297,6 +1335,10 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                 yield ev({"type": "done", "reply": "", "latency": lat,
                           "notice": "I did not catch that. Try again, a little closer to the mic."}); return
             conv = get_conv(s, p, conversation_id, "Voice caller", "voice"); conv.channel = "voice"; conv.language = voice_lang(text, r)
+            if call_expired(conv):
+                yield ev({"type": "call_ended", "reason": "time",
+                          "notice": f"This call reached its {config.CALL_MAX_MINUTES} minute limit. Start a new call to keep going.",
+                          "reply": "", "conversation_id": conv.id, "latency": lat | {"total_ms": ms()}}); return
             s.add(Message(conversation_id=conv.id, role="visitor", text=text)); conv.updated_at = now(); s.commit(); s.refresh(conv)
             await hub.send(conv.id, {"type": "message", "role": "visitor", "text": text})
             yield ev({"type": "transcript", "text": text, "language": conv.language, "conversation_id": conv.id, "mock_stt": r["mock"], "rate": voice.STREAM_RATE})
