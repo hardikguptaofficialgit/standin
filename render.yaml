@@ -22,9 +22,9 @@ services:
       - key: SARVAM_API_KEY
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: https://standin-web-izok.onrender.com
       - key: WEB_ORIGIN
-        sync: false
+        value: https://standin-web-izok.onrender.com
   - type: web
     name: standin-web
     runtime: node
@@ -34,7 +34,7 @@ services:
     startCommand: npm run start
     envVars:
       - key: NEXT_PUBLIC_API_URL
-        sync: false
+        value: https://standin-api-gb6v.onrender.com
       - key: NEXT_PUBLIC_PUBLIC_ORIGIN
         value: ""
 
