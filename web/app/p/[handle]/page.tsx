@@ -89,6 +89,9 @@ export default function PublicPersona() {
   const [orb, setOrb] = useState<"idle" | "listening" | "thinking" | "speaking">("idle");
   const [level, setLevel] = useState(0);
   const [lang, setLang] = useState("");
+  // Real topics come from what visitors actually asked. Empty until the endpoint answers, and the
+  // persona's own questions stand in when it has nothing, so the panel never invents a subject.
+  const [topics, setTopics] = useState<{ text: string; asked_count?: number }[] | null>(null);
   const [err, setErr] = useState("");
   const [lat, setLat] = useState<{ stt_ms: number; llm_ms: number; tts_ms: number; total_ms: number; client_ms: number; first_audio_ms: number } | null>(null);
   const [note, setNote] = useState("");
@@ -138,6 +141,13 @@ export default function PublicPersona() {
     try { localStorage.setItem(`saya-public-conversation-v1:${handle}`, JSON.stringify({ conversationId: cid, messages: msgs, bookingDraft, savedAt: Date.now() } satisfies ConversationSnapshot)); } catch { /* a full or disabled storage must not interrupt chat */ }
   }, [handle, cid, msgs, bookingDraft]);
   useEffect(() => { if (atBottom) end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy, atBottom]);
+  useEffect(() => {
+    let live = true;
+    api(`/api/p/${handle}/top-questions?limit=5`)
+      .then((data: any) => { if (live) setTopics((data?.questions || []).filter((q: any) => q?.text).map((q: any) => ({ text: q.text, asked_count: q.asked_count }))); })
+      .catch((error: any) => { if (DEV) console.warn("[saya] top-questions fell back to the persona's own questions:", error?.message || error); if (live) setTopics([]); });
+    return () => { live = false; };
+  }, [handle]);
   useEffect(() => { if (!busy) return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [busy]);
   useEffect(() => { if (orb !== "thinking") return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [orb]);
   useEffect(() => {
@@ -468,6 +478,7 @@ export default function PublicPersona() {
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
   // The trust card states only what this page actually holds, so it can never promise knowledge the
   // persona does not have. Counts come from the fields the visitor can already see.
+  const topicCards: { text: string; asked_count?: number }[] = (topics && topics.length ? topics : (p.faqs || []).map((f) => ({ text: f.q }))).slice(0, 4);
   const knows: string[] = [];
   if (p.headline || p.bio) knows.push(`what ${first} does`);
   if (p.rates) knows.push("rates");
@@ -555,7 +566,7 @@ export default function PublicPersona() {
               <div className="mt-2 text-center text-[11.5px] text-ink-mute tnum">
                 {orb === "thinking"
                   ? `Thinking · ${Math.max(0, Math.round((performance.now() - voiceSince.current) / 1000))}s`
-                  : callActive.current ? "Tap to end" : lat?.total_ms ? `Tap to start · last answer took ${(lat.total_ms / 1000).toFixed(1)}s` : "Tap to start · answers take about 7 seconds"}
+                  : callActive.current ? "Tap to end" : lat?.total_ms ? `Tap to start · last answer took ${(lat.total_ms / 1000).toFixed(1)}s` : "Tap to start · answers start in about 5 seconds"}
               </div>
               {DEV && lat && <div className="mt-2 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
                 <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
@@ -584,13 +595,17 @@ export default function PublicPersona() {
                   <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">Ask about the work, the rates, or when there is time for a call.</p>
                 </div>
               </div>
-              {/* The starters are the shape of the panel at rest: full-width rows, not pills in the
-                  middle of a void. Each one is a real message the visitor can send. */}
-              <div className="hairline mt-5 divide-y divide-rule/70 overflow-hidden rounded-2xl bg-white/65">
-                {askable.slice(0, 3).map((q) => (
-                  <button key={q} onClick={() => send(q)} className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white">
-                    <span className="text-[13.5px] text-ink">{q}</span>
-                    <ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
+              {/* Topics, not pills: four real subjects a visitor can open, ordered by how often they
+                  were actually asked when the server says so. */}
+              <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {topicCards.map((topic) => (
+                  <button key={topic.text} onClick={() => send(topic.text)}
+                    className="group flex min-h-[70px] flex-col justify-between gap-2 rounded-2xl border border-rule/70 bg-white/70 px-3.5 py-3 text-left transition-colors hover:border-rule hover:bg-white">
+                    <span className="text-[13px] leading-snug text-ink">{topic.text}</span>
+                    <span className="flex items-center justify-between gap-2 text-[11px] text-ink-mute">
+                      <span>{(topic.asked_count || 0) > 1 ? `asked ${topic.asked_count} times` : ""}</span>
+                      <ArrowUpRight size={13} className="shrink-0 group-hover:text-ink" />
+                    </span>
                   </button>))}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
