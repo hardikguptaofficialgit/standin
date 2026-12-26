@@ -674,6 +674,25 @@ LANG_NAMES = {"hinglish": "Hinglish: Hindi and English mixed, written ONLY in La
               "hi-IN": "Hindi in Devanagari script", "ta-IN": "Tamil", "te-IN": "Telugu",
               "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi", "gu-IN": "Gujarati", "ml-IN": "Malayalam", "en-IN": "English"}
 
+# The phrases that mean "I could not answer that". They live next to the prompt instruction that
+# produces them, and the server decides the flag: a page that guesses from wording stops working
+# silently the moment the prompt is reworded.
+UNANSWERED_MARKERS = (
+    "i do not know", "i don't know", "i do not have that", "i don't have that",
+    "not something i cover", "i cannot answer that", "i can't answer that",
+    "i have no information", "i do not have information", "i don't have information",
+    "\u092e\u0941\u091d\u0947 \u0928\u0939\u0940\u0902 \u092a\u0924\u093e", "\u091c\u093e\u0928\u0915\u093e\u0930\u0940 \u0928\u0939\u0940\u0902 \u0939\u0948",
+    "pata nahi", "nahi pata", "jaankari nahi",
+)
+
+def is_unanswered(reply: str, tools=None) -> bool:
+    """True when the answer admits it does not know. A turn that used a tool is never one of
+    these: it did something, so it has something to report."""
+    if any(t.get("name") in ("book_meeting", "check_availability", "capture_lead") for t in (tools or [])):
+        return False
+    low = (reply or "").lower()
+    return any(marker in low for marker in UNANSWERED_MARKERS)
+
 def voice_rules():
     """Rules the spoken path needs and the typed path does not.
 
@@ -704,7 +723,7 @@ def system_prompt(p, ctx, lang, voice_mode):
     link_text = ", ".join(f"{l.get('label') or 'Website'}: {l.get('url')}" for l in links if l.get('url')) or "(none)"
     return f"""You are Saya, the AI persona of {p.name} ({p.headline}). Speak in first person as {p.name}. Tone: {p.tone}.
 Profile: {p.headline}. {p.bio} {("Rates: " + p.rates) if p.rates else ""}
-Answer ONLY from the profile and knowledge below. Never invent prices, dates or facts. If the answer is not there, say in one short sentence that you do not know that yet, and stop there: no call offer, no follow-up question, no offer to pass a message. The page already offers the visitor its own next step, so a second ask from you competes with it.
+Answer ONLY from the profile and knowledge below. Never invent prices, dates or facts. If the answer is not there, say exactly this sentence and nothing else: "I do not know that yet." Then stop: no call offer, no follow-up question, no offer to pass a message. A question about his workplace, his manager, his colleagues, his salary or his plans is a knowledge gap like any other, so it gets that exact sentence. The off-topic sentence below is only for questions with nothing to do with him at all, such as the weather or the news. The page already offers the visitor its own next step, so a second ask from you competes with it.
 Offer a discovery call only when the visitor asks about availability, price, timelines or a project. Never end an answer with a call offer after you could not answer, and never offer one on a question that is not about {p.name}'s work.
 If a question is not about {p.name}'s work at all, say plainly in one sentence that it is not something you cover, and do not treat it as a gap in the profile. Only say you do not know something when the question was about the work and the profile does not cover it.
 Reply in the caller's language: {LANG_NAMES.get(lang, lang)}. {"Open with a short clause, about six words, that answers the question directly, then at most one more short sentence with the detail. No preamble, no restating the question, and never open with a bare yes or no: the first clause carries the answer. The audio starts on that first sentence, so a long warm-up costs the caller a silent wait." if voice_mode else "Keep replies short and clear."}
@@ -1151,7 +1170,7 @@ async def chat(handle: str, b: ChatIn, s=Depends(db)):
     conv = get_conv(s, p, b.conversation_id, b.visitor_name, "chat")
     conv.language = guess_lang(b.text)
     reply, tools, provider, sources = await handle_turn(s, p, conv, b.text)
-    return {"conversation_id": conv.id, "reply": reply, "tools": tools, "provider": provider, "sources": sources, "takeover": bool(conv.takeover)}
+    return {"conversation_id": conv.id, "reply": reply, "tools": tools, "provider": provider, "sources": sources, "takeover": bool(conv.takeover), "unanswered": is_unanswered(reply, tools)}
 
 @app.post("/api/p/{handle}/chat/stream")
 async def chat_stream(handle: str, b: ChatIn):
@@ -1188,7 +1207,7 @@ async def chat_stream(handle: str, b: ChatIn):
             reply = repair_slots(tidy(plain(info.get("content") or "".join(reply_parts))), info.get("tools", tools_used))
             persona_message = Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "sources": info.get("sources", [])})); s.add(persona_message); s.commit()
             await hub.send(conv.id, {"type": "message", "id": persona_message.id, "role": "persona", "text": reply, "tools": info.get("tools", tools_used)})
-            yield json.dumps({"type": "done", "reply": reply, "tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "conversation_id": conv.id, "takeover": bool(conv.takeover)}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done", "reply": reply, "tools": info.get("tools", tools_used), "provider": info.get("provider", "fallback"), "conversation_id": conv.id, "takeover": bool(conv.takeover), "unanswered": is_unanswered(reply, info.get("tools", tools_used))}, ensure_ascii=False) + "\n"
             asyncio.create_task(refresh_conversation_summary(conv.id))
         finally:
             s.close()
@@ -1403,7 +1422,7 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
             s.commit()
             await hub.send(conv.id, {"type": "message", "role": "persona", "text": reply, "tools": info["tools"]})
             lat["total_ms"] = ms()
-            yield ev({"type": "done", "reply": reply, "tools": info["tools"], "provider": info["provider"], "fallback": fallback, "latency": lat, "conversation_id": conv.id})
+            yield ev({"type": "done", "reply": reply, "tools": info["tools"], "provider": info["provider"], "fallback": fallback, "latency": lat, "conversation_id": conv.id, "unanswered": is_unanswered(reply, info["tools"])})
             asyncio.create_task(refresh_conversation_summary(conv.id))
         finally:
             s.close()
