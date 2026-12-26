@@ -20,9 +20,9 @@ services:
       - key: SARVAM_API_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: https://standin-web-izok.onrender.com
+        value: "https://standin.takealookatmy.cv,https://standin-web-izok.onrender.com"
       - key: WEB_ORIGIN
-        value: https://standin-web-izok.onrender.com
+        value: https://standin.takealookatmy.cv
   - type: web
     name: standin-web
     runtime: node
@@ -34,7 +34,7 @@ services:
       - key: NEXT_PUBLIC_API_URL
         value: https://standin-api-gb6v.onrender.com
       - key: NEXT_PUBLIC_PUBLIC_ORIGIN
-        value: https://standin-web-izok.onrender.com
+        value: https://standin.takealookatmy.cv
 
 databases:
   - name: standin-db
