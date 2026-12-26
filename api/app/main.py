@@ -709,8 +709,11 @@ def sources_with_use(ctx, answer: str, limit: int = 2):
     asked = words(answer)
     scored = []
     for score, chunk in ctx:
-        overlap = len(asked & words(getattr(chunk, "text", "")))
-        if overlap >= 2: scored.append((overlap, chunk.id))
+        shared = asked & words(getattr(chunk, "text", ""))
+        # Two shared words is the normal bar. One is enough when that word is long enough to be
+        # distinctive ("university", "internship"), because a short answer like "I study at KIIT
+        # University." can only share one, and a source line that never fires is worse than none.
+        if len(shared) >= 2 or any(len(w) >= 8 for w in shared): scored.append((len(shared), chunk.id))
     used = {cid for _, cid in sorted(scored, reverse=True)[:limit]}
     return [{"id": c.source, "used": c.id in used} for _, c in ctx]
 
@@ -748,7 +751,7 @@ Answer ONLY from the profile and knowledge below. Never invent prices, dates or 
 Offer a discovery call only when the visitor asks about availability, price, timelines or a project. Never end an answer with a call offer after you could not answer, and never offer one on a question that is not about {p.name}'s work.
 If a question is not about {p.name}'s work at all, say plainly in one sentence that it is not something you cover, and do not treat it as a gap in the profile. Only say you do not know something when the question was about the work and the profile does not cover it.
 Reply in the caller's language: {LANG_NAMES.get(lang, lang)}. {"Open with a short clause, about six words, that answers the question directly, then at most one more short sentence with the detail. No preamble, no restating the question, and never open with a bare yes or no: the first clause carries the answer. The audio starts on that first sentence, so a long warm-up costs the caller a silent wait." if voice_mode else "Keep replies short and clear."}
-No emojis, no markdown, no bullet lists, plain sentences. When offering times, name at most three, and copy each slot's 'say' text from check_availability exactly. Use tools to check availability, book meetings and capture leads. Today is {dt.datetime.now(calendar_svc.IST).strftime('%A %d %B %Y')} (IST).{voice_rules() if voice_mode else ""}
+No emojis, no markdown, no bullet lists, plain sentences. When you mention a link, copy the stored URL character for character: never shorten it, never drop a path, and never say a link you were not given. When offering times, name at most three, and copy each slot's 'say' text from check_availability exactly. Use tools to check availability, book meetings and capture leads. Today is {dt.datetime.now(calendar_svc.IST).strftime('%A %d %B %Y')} (IST).{voice_rules() if voice_mode else ""}
 Profile FAQs:
 {faq_text}
 Profile links:
@@ -955,7 +958,13 @@ def plain(t: str) -> str:
 
 async def agent_reply(s, p, conv, text, voice_mode=False):
     history = [m for m in conv.messages if m.role in ("visitor", "persona", "owner")][-12:]
-    ctx = rag.search(list(s.scalars(select(Chunk).where(Chunk.persona_id == p.id))), text)
+    chunks = list(s.scalars(select(Chunk).where(Chunk.persona_id == p.id)))
+    ctx = rag.search(chunks, text)
+    # The profile rows are always written into the prompt, whether or not retrieval surfaced them,
+    # so they are candidates for "which source did this answer use" too. Without this the source
+    # line stays silent on the most ordinary question of all, "what is his bio".
+    seen = [c for _, c in ctx]
+    profile = [(1.0, c) for c in chunks if (c.source or "").startswith("profile:") and c not in seen]
     # Do not hold a Neon connection while waiting on an external model. The
     # RAG read is complete; tool execution and the model call can acquire a
     # connection only when they actually need one.
@@ -1313,7 +1322,13 @@ def split_ready(buf, first):
 async def agent_stream(s, p, conv, text, voice_mode=True):
     """Like agent_reply, but yields ("text", delta) tokens from the final answer round."""
     history = [m for m in conv.messages if m.role in ("visitor", "persona", "owner")][-12:]
-    ctx = rag.search(list(s.scalars(select(Chunk).where(Chunk.persona_id == p.id))), text)
+    chunks = list(s.scalars(select(Chunk).where(Chunk.persona_id == p.id)))
+    ctx = rag.search(chunks, text)
+    # The profile rows are always written into the prompt, whether or not retrieval surfaced them,
+    # so they are candidates for "which source did this answer use" too. Without this the source
+    # line stays silent on the most ordinary question of all, "what is his bio".
+    seen = [c for _, c in ctx]
+    profile = [(1.0, c) for c in chunks if (c.source or "").startswith("profile:") and c not in seen]
     # Streaming provider calls must not reserve a DB connection for their duration.
     s.commit()
     msgs = [{"role": "system", "content": system_prompt(p, ctx, conv.language, voice_mode)}]
@@ -1328,7 +1343,7 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
             else: final = val
         calls = final["tool_calls"]
         if not calls:
-            yield "done", {"content": final["content"], "tools": tools_used, "provider": final["provider"], "sources": sources_with_use(ctx, final["content"])}; return
+            yield "done", {"content": final["content"], "tools": tools_used, "provider": final["provider"], "sources": sources_with_use(ctx + profile, final["content"])}; return
         msgs.append({"role": "assistant", "content": final["content"] or None, "tool_calls": calls})
         for c in calls:
             try: args = json.loads(c["function"].get("arguments") or "{}")
