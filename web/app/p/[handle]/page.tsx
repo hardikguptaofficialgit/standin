@@ -16,6 +16,9 @@ type ConversationSnapshot = { conversationId: string; messages: Msg[]; bookingDr
 const TOOL_LABEL: Record<string, [string, any, string]> = {
   check_availability: ["Checked calendar", Search, "sky"], book_meeting: ["Meeting booked", CalendarCheck, "mint"], capture_lead: ["Saved as lead", UserPlus, "butter"],
 };
+// Pipeline internals (provider fallbacks, stage timings) are for development only. A visitor
+// sees a product, not a debug readout. Set NEXT_PUBLIC_SAYA_DEBUG=1 to bring them back.
+const DEV = process.env.NEXT_PUBLIC_SAYA_DEBUG === "1";
 const LANG: Record<string, string> = { hinglish: "Hinglish", "hi-IN": "Hindi", "ta-IN": "Tamil", "en-IN": "English", "te-IN": "Telugu", "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi" };
 const linkLabel = (link: { label?: string; url: string }) => {
   if (link.label?.trim()) return link.label.trim();
@@ -393,8 +396,8 @@ export default function PublicPersona() {
           else if (e.type === "speak_fallback") speakLocal.push(e.text);
           else if (e.type === "done") {
             if (e.reply) setMsgs((m) => { const c = [...m]; c[c.length - 1] = { role: "persona", text: e.reply, tools: e.tools }; return c; });
-            if (e.fallback?.length) setNote(`Fallback: ${e.fallback.join(", ")}`);
-            else if (mock) setNote("Demo voice (browser speech) until a voice provider key is set");
+            if (DEV && e.fallback?.length) setNote(`Fallback: ${e.fallback.join(", ")}`);
+            else if (DEV && mock) setNote("Demo voice (browser speech) until a voice provider key is set");
             const L = e.latency || {};
             if (L.total_ms >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: L.total_ms, mode: "voice" } }));
             setLat({ stt_ms: L.stt_ms, llm_ms: L.first_token_ms ? L.first_token_ms - L.stt_ms : L.llm_ms, tts_ms: L.first_audio_ms && L.first_sentence_ms ? Math.max(0, L.first_audio_ms - Math.min(L.first_sentence_ms, L.filler_ms || 1e9)) : 0,
@@ -423,7 +426,7 @@ export default function PublicPersona() {
       setCid(d.conversation_id); setLang(d.language || "");
       setMsgs((m) => [...m, { role: "visitor", text: d.transcript }, ...(d.reply ? [{ role: "persona" as const, text: d.reply, tools: d.tools }] : [])]);
       if (d.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null);
-      setNote(d.fallback?.length ? `Fallback: ${d.fallback.join(", ")}` : d.mock_tts ? "Demo voice (browser speech) until a voice provider key is set" : "");
+      setNote(DEV ? (d.fallback?.length ? `Fallback: ${d.fallback.join(", ")}` : d.mock_tts ? "Demo voice (browser speech) until a voice provider key is set" : "") : "");
       const segs: string[] = d.segments?.length ? d.segments : d.audio ? [d.audio] : [];
       const first = await playQueue(d.reply, d.mock_tts ? [] : segs, d.language);
       if (d.latency) setLat({ ...d.latency, client_ms: Math.round(first - t0), first_audio_ms: Math.round(first - t0) });
@@ -524,7 +527,7 @@ export default function PublicPersona() {
                   ? `Thinking · ${Math.max(0, Math.round((performance.now() - voiceSince.current) / 1000))}s`
                   : callActive.current ? "Tap to end" : lat?.total_ms ? `Tap to start · last answer took ${(lat.total_ms / 1000).toFixed(1)}s` : "Tap to start · answers take about 7 seconds"}
               </div>
-              {lat && <div className="mt-2 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
+              {DEV && lat && <div className="mt-2 flex flex-wrap justify-center gap-1 text-[11px]">{([["Hear", lat.stt_ms], ["First token", lat.llm_ms], ["TTS chunk", lat.tts_ms], ["First audio", lat.first_audio_ms]] as const).map(([k, v]) => (
                 <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
               {err && <p className="mt-2 text-center text-[12.5px] text-peach-deep">{err}</p>}
             </div>

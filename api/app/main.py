@@ -1063,7 +1063,11 @@ async def voice_turn(handle: str, audio: UploadFile = File(...), conversation_id
         r = {"transcript": "", "language": "en-IN", "mock": True}
     stt_ms = ms(t0)
     text = r["transcript"] or text_hint or ("Hi, are you free for a quick call this week?" if r["mock"] else "")
-    if not text: return {"conversation_id": conversation_id, "transcript": "", "reply": "", "audio": None, "segments": [], "fallback": fallback or ["stt:empty"]}
+    if not text:
+        # Nothing was heard. Say so in words a visitor can read; internal codes never leave
+        # the server, because the public page prints whatever it is given.
+        return {"conversation_id": conversation_id, "transcript": "", "reply": "", "audio": None,
+                "segments": [], "notice": "I did not catch that. Try again, a little closer to the mic."}
     conv = get_conv(s, p, conversation_id, "Voice caller", "voice"); conv.channel = "voice"
     conv.language = voice_lang(text, r); s.commit()
     # Which language the Twyn is read back in: the caller's choice for this turn, then the owner's
@@ -1174,7 +1178,9 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                     log.warning("STT failed: %s", e); fallback.append(f"stt:{type(e).__name__}"); r = {"transcript": "", "language": "en-IN", "mock": True}
             lat["stt_ms"] = ms()
             text = r["transcript"] or text_hint or ("Hi, are you free for a quick call this week?" if r["mock"] else "")
-            if not text: yield ev({"type": "done", "reply": "", "fallback": fallback or ["stt:empty"], "latency": lat}); return
+            if not text:
+                yield ev({"type": "done", "reply": "", "latency": lat,
+                          "notice": "I did not catch that. Try again, a little closer to the mic."}); return
             conv = get_conv(s, p, conversation_id, "Voice caller", "voice"); conv.channel = "voice"; conv.language = voice_lang(text, r)
             s.add(Message(conversation_id=conv.id, role="visitor", text=text)); conv.updated_at = now(); s.commit(); s.refresh(conv)
             await hub.send(conv.id, {"type": "message", "role": "visitor", "text": text})
