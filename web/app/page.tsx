@@ -13,7 +13,9 @@ import { token } from "@/lib/api";
 // question each time). Re-measure before changing these; they are evidence, not decoration.
 const MEASURED = { first: "1.5", full: "4.0", date: "26 December 2026" };
 
-const LANGUAGES = ["English", "हिन्दी", "தமிழ்", "తెలుగు", "ಕನ್ನಡ", "বাংলা", "मराठी", "ગુજરાતી", "മലയാളം", "ਪੰਜਾਬੀ", "ଓଡ଼ିଆ"];
+// Named in Latin script on purpose: an English word always renders, and a reader who does not
+// read Kannada still knows Kannada is supported. Each of these is a Bulbul voice language.
+const LANGUAGES = ["English", "Hindi", "Tamil", "Telugu", "Kannada", "Bengali", "Marathi", "Gujarati", "Malayalam", "Punjabi", "Odia"];
 
 const STEPS: [string, string][] = [
   ["Someone opens your link", "They see your name, what you do, and what you charge. Nothing they did not ask for."],
@@ -165,7 +167,7 @@ export default function Landing() {
               Answers in {LANGUAGES.length} languages
             </p>
             <p className="mt-2 max-w-[44ch] text-[13.5px] leading-relaxed text-ink-soft">
-              {LANGUAGES.join(" · ")} — and Hinglish, which it handles without being asked.
+              {LANGUAGES.slice(0, -1).join(", ")} and {LANGUAGES[LANGUAGES.length - 1]}. Hinglish is understood without being asked for.
             </p>
           </div>
           <div><Rows items={LIMITS} /></div>

@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { API } from "@/lib/api";
 
 export default function BackendStatus() {
+  // The landing page is read before anything is asked of the API, and a sleeping free instance
+  // would greet a first-time visitor with an outage banner. It stays on every page that is
+  // actually talking to the backend.
+  const pathname = usePathname();
+  const watches = pathname !== "/";
   const [unavailable, setUnavailable] = useState(false);
   const failures = useRef(0);
 
@@ -32,6 +38,7 @@ export default function BackendStatus() {
   }, []);
 
   useEffect(() => {
+    if (!watches) return;
     void check();
     const interval = window.setInterval(() => void check(), 20000);
     window.addEventListener("online", check);
@@ -41,12 +48,12 @@ export default function BackendStatus() {
       window.removeEventListener("online", check);
       window.removeEventListener("offline", check);
     };
-  }, [check]);
+  }, [check, watches]);
 
   // Only a real outage earns a banner. A slow answer is not a fault: the page already says how long
   // answers take where the visitor is looking, and a floating apology for the server is the first
   // thing they would read.
-  const visible = unavailable;
+  const visible = watches && unavailable;
   return (
     <div
       role="status"
