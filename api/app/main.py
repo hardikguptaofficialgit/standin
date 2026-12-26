@@ -637,6 +637,60 @@ def list_questions(pid: str, status: str = "open", limit: int = 50, o=Depends(cu
                            "last_asked_at": r.last_asked_at.isoformat() + "Z"} for r in picked],
             "counts": counts}
 
+# ---------------- gaps: what the page could not answer ----------------
+# A question a visitor asked and the persona refused is the cheapest thing to fix, because the
+# owner already knows the answer. One click drafts it from what the page already says, the owner
+# edits, and saving it turns the question into a knowledge note the persona can use next time.
+
+class GapAnswerIn(BaseModel):
+    answer: str
+
+def _gap_or_404(s, pid: str, qid: str) -> UnansweredQuestion:
+    q = s.get(UnansweredQuestion, qid)
+    if not q or q.persona_id != pid: raise HTTPException(404, "question not found")
+    return q
+
+@app.post("/api/personas/{pid}/gaps/{qid}/draft")
+async def gap_draft(pid: str, qid: str, o=Depends(current_owner), s=Depends(db)):
+    p = owned(s, pid, o); q = _gap_or_404(s, p.id, qid)
+    chunks = list(s.scalars(select(Chunk).where(Chunk.persona_id == p.id)))
+    notes = "\n".join(f"<k>{c.text}</k>" for _, c in rag.search(chunks, q.text)) or "(no matching notes)"
+    msgs = [{"role": "system", "content": (
+        "You draft one short answer that the owner will edit before it is published. "
+        "Use ONLY the profile and notes given. Never invent a fact, a number, a date or a commitment. "
+        "Where a fact is missing, write the sentence with a bracketed placeholder such as "
+        "[your notice period] instead of guessing. Two sentences at most, first person, plain language, "
+        "no preamble and no quotation marks.")},
+        {"role": "user", "content": f"Owner: {p.name} — {p.headline}\nBio: {p.bio}\nRates: {p.rates}\nNotes:\n{notes}\n\nVisitor asked: {q.text}"}]
+    try:
+        m, _provider = await llm.complete(msgs)
+        draft = tidy((m.get("content") or "").strip())
+    except Exception:
+        log.warning("gap draft failed", exc_info=True)
+        raise HTTPException(502, "The draft could not be written just now. You can still write the answer yourself.")
+    if not draft: raise HTTPException(502, "The draft came back empty. Write the answer yourself.")
+    return {"draft": draft, "needs_filling": "[" in draft}
+
+@app.post("/api/personas/{pid}/gaps/{qid}/answer")
+def gap_answer(pid: str, qid: str, b: GapAnswerIn, o=Depends(current_owner), s=Depends(db)):
+    p = owned(s, pid, o); q = _gap_or_404(s, p.id, qid)
+    answer = " ".join((b.answer or "").split())[:2000]
+    if len(answer) < 2: raise HTTPException(422, "Write the answer first.")
+    if "[" in answer and "]" in answer:
+        raise HTTPException(422, "There is still a placeholder in brackets. Fill it in or remove it.")
+    source = f"gap:{q.id}"
+    for old in s.scalars(select(Chunk).where(Chunk.persona_id == p.id, Chunk.source == source)): s.delete(old)
+    text = f"Q: {q.text} A: {answer}"
+    s.add(Chunk(persona_id=p.id, source=source, text=text, embedding=json.dumps(rag.embed_many([text])[0])))
+    q.status = "answered"; s.commit()
+    return {"saved": True, "status": q.status, "source": source}
+
+@app.post("/api/personas/{pid}/gaps/{qid}/dismiss")
+def gap_dismiss(pid: str, qid: str, o=Depends(current_owner), s=Depends(db)):
+    p = owned(s, pid, o); q = _gap_or_404(s, p.id, qid)
+    q.status = "dismissed"; s.commit()
+    return {"status": q.status}
+
 class DirectBook(BaseModel):
     start: str; name: str = ""; email: str = ""; topic: str = ""; conversation_id: str = ""
 
@@ -671,8 +725,18 @@ def public_book(handle: str, b: DirectBook, s=Depends(db)):
     if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, bookings, 30), start): raise HTTPException(409, "That time was just taken. Pick another.")
     topic = b.topic.strip()[:120]
     try: ev = calendar_svc.book_safe(cal, start, dur, f"{topic or 'Meeting'} with {name}", email)
-    except Exception:
-        raise HTTPException(502, "The calendar could not confirm this booking. Please try again.")
+    except Exception as e:
+        # Which failure it is decides what the owner has to do about it, so it is logged with
+        # Google's own words and returned as a small reason code. No token or email goes out.
+        detail = ""
+        response = getattr(e, "response", None)
+        if response is not None:
+            try: detail = (response.text or "")[:600]
+            except Exception: detail = ""
+        log.warning("calendar booking failed: %s status=%s body=%s", type(e).__name__,
+                    getattr(response, "status_code", ""), detail)
+        raise HTTPException(502, "The calendar could not confirm this booking. Please try again.",
+                            headers={"X-Calendar-Reason": calendar_svc.classify(e)})
     st = dt.datetime.fromisoformat(start)
     booking = Booking(persona_id=p.id, conversation_id=b.conversation_id or "direct", guest_name=name, guest_email=email, start=start,
                       end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=topic, calendar_event_id=ev,
