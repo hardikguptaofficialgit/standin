@@ -1116,7 +1116,7 @@ async def ws_stt(ws: WebSocket, handle: str):
             async def silence_watch():
                 """A call with no sound in it is over. Enforced here so a stale tab cannot hold it open."""
                 while True:
-                    await asyncio.sleep(5)
+                    await asyncio.sleep(1)
                     if time.time() - last_audio["t"] > config.CALL_SILENCE_SECONDS:
                         try:
                             await ws.send_json({"type": "call_ended", "reason": "silence",
