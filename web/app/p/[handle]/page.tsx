@@ -580,7 +580,7 @@ export default function PublicPersona() {
               <div className="flex items-center gap-3">
                 <Orb size={56} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
                 <div className="min-w-0">
-                  <h2 className="display text-[25px] leading-tight">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
+                  <h2 className="display text-[27px] leading-[1.1]">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
                   <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">Ask about the work, the rates, or when there is time for a call.</p>
                 </div>
               </div>
@@ -678,9 +678,9 @@ export default function PublicPersona() {
                 ? <ProfileAvatar seed={p.name} image={avatarImage} size={56} alt={`${p.name}'s profile`} className="clay-sm shrink-0 ring-2 ring-white/70" />
                 : <span aria-hidden className="display grid h-14 w-14 shrink-0 place-items-center rounded-full bg-lilac/70 text-[19px] ring-2 ring-white/70" style={{ color: accent.deep }}>{initials}</span>}
               <div className="min-w-0">
-                <h1 className="display truncate text-[22px] leading-tight">{p.name}</h1>
-                <p className="truncate text-[12.5px] text-ink-soft">{p.headline}</p>
-                <p className="mt-1 truncate text-[11.5px] text-ink-mute">Speaks {spokenList}</p>
+                <h1 className="display truncate text-[25px] leading-[1.1]">{p.name}</h1>
+                <p className="mt-0.5 truncate text-[12px] text-ink-soft">{p.headline}</p>
+                <p className="mt-0.5 truncate text-[11px] text-ink-mute">Speaks {spokenList}</p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -688,12 +688,12 @@ export default function PublicPersona() {
               {p.has_voice && <Pill tone="lilac">Own voice</Pill>}
             </div>
             <button onClick={() => setMode("book")} className="mt-3 hidden h-9 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-canvas hover:bg-ink-soft lg:flex"><CalendarCheck size={14} />Book a call</button>
-            {p.bio && <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-relaxed text-ink-soft">{p.bio}</p>}
+            {p.bio && <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-[1.65] text-ink-soft">{p.bio}</p>}
             {p.rates && <div className="clay-pressed mt-3 px-3 py-2.5 text-[13px]"><div className="eyebrow mb-0.5">Rates</div>{p.rates}</div>}
           </div>
-          {p.links.length > 0 && <div className="space-y-1 p-3">
+          {p.links.length > 0 && <div className="divide-y divide-rule/60">
             {p.links.map((l) => (
-              <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="group flex min-h-10 items-center justify-between gap-3 rounded-xl border border-rule/70 bg-white/65 px-3 py-2 text-[13px] text-ink transition-colors hover:bg-white">
+              <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="group flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-ink transition-colors hover:bg-white/60">
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{linkLabel(l)}</span><ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
               </a>))}
           </div>}
