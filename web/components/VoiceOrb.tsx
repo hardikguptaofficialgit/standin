@@ -25,7 +25,8 @@ function lattice(size: number) {
   // Coarser screens at smaller sizes keep the object readable instead of turning it to grey.
   if (size >= 240) return { step: 8, minR: 0.55 };
   if (size >= 120) return { step: 11, minR: 0.95 };
-  return { step: 16, minR: 1.6 };
+  if (size >= 84) return { step: 16, minR: 1.6 };
+  return { step: 21, minR: 2.3 };
 }
 
 function dots(step: number, minR: number) {
