@@ -79,6 +79,9 @@ export default function PublicPersona() {
   const [atBottom, setAtBottom] = useState(true);
   const [, setTick] = useState(0);
   const voiceSince = useRef(0);
+  const barge = useRef<{ stop: () => void } | null>(null);
+  const stopPlayback = useRef<(() => void) | null>(null);
+  const interrupted = useRef(false);
   const [bookingDraft, setBookingDraft] = useState<BookingDraft | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const sttSocket = useRef<WebSocket | null>(null);
@@ -272,9 +275,41 @@ export default function PublicPersona() {
     } catch { setErr("Microphone is blocked. Type below instead, or allow mic access."); }
   }
 
+  function stopBarge() { barge.current?.stop(); barge.current = null; }
+
+  /** While Saya is speaking, listen for the visitor starting to talk. Speaking over it fades the
+   *  answer out and starts listening immediately. If the mic cannot be opened, nothing changes:
+   *  the conversation stays turn-based, exactly as before. */
+  async function startBargeIn() {
+    if (barge.current) return;
+    try {
+      const stream = micStream.current || await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream);
+      const an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an);
+      const data = new Uint8Array(an.frequencyBinCount);
+      let hot = 0, raf = 0, stopped = false;
+      const stop = () => { if (stopped) return; stopped = true; cancelAnimationFrame(raf); try { src.disconnect(); } catch { /* already gone */ } ctx.close().catch(() => {}); if (barge.current?.stop === stop) barge.current = null; };
+      const loop = () => {
+        if (stopped) return;
+        an.getByteTimeDomainData(data);
+        let sum = 0; for (const v of data) { const x = (v - 128) / 128; sum += x * x; }
+        hot = Math.sqrt(sum / data.length) > 0.055 ? hot + 1 : 0;
+        if (hot >= 9) {  // about a quarter second of speech, so a cough or a door does not cut it off
+          stop(); interrupted.current = true;
+          try { stopPlayback.current?.(); } catch { /* nothing playing */ }
+          cancelAnimationFrame(raf); setLevel(0); setNote("Listening, go ahead.");
+          if (callActive.current) startTalk();
+          return;
+        }
+        raf = requestAnimationFrame(loop);
+      };
+      barge.current = { stop }; loop();
+    } catch { /* mic unavailable: turn-based behaviour, as before */ }
+  }
+
   function beginCall() { callActive.current = true; setNote("Live conversation on — pause briefly when you finish speaking."); startTalk(); }
   function endCall() {
-    callActive.current = false; speechSynthesis?.cancel(); cancelAnimationFrame(raf.current);
+    callActive.current = false; speechSynthesis?.cancel(); cancelAnimationFrame(raf.current); stopBarge(); stopPlayback.current = null; interrupted.current = false;
     try { if (sttSocket.current?.readyState === WebSocket.OPEN) sttSocket.current.send("end"); } catch { /* already closing */ }
     if (turnStopTimer.current) window.clearTimeout(turnStopTimer.current);
     if (rec.current?.state === "recording") rec.current.stop();
@@ -288,7 +323,7 @@ export default function PublicPersona() {
   function playQueue(reply: string, segs: string[], language: string): Promise<number> {
     return new Promise((resolve) => {
       let started = 0; const mark = () => { if (!started) { started = performance.now(); resolve(started); } };
-      const done = () => { setOrb("idle"); mark(); };
+      const done = () => { stopBarge(); stopPlayback.current = null; setOrb(interrupted.current ? "listening" : "idle"); mark(); };
       if (!reply) return done();
       setOrb("speaking");
       if (!segs.length) {
@@ -299,6 +334,8 @@ export default function PublicPersona() {
         pulse(); setTimeout(() => { if (!started) done(); }, 1500 + reply.length * 90); return;
       }
       const queue = segs.map((b) => { const el = new Audio(`data:audio/wav;base64,${b}`); el.preload = "auto"; return el; });
+      stopPlayback.current = () => queue.forEach((el) => { el.pause(); });
+      startBargeIn();
       const next = (i: number) => {
         if (i >= queue.length) return done();
         const el = queue[i]; const stop = meter(null, el);
@@ -335,7 +372,7 @@ export default function PublicPersona() {
       const dv = new DataView(bytes.buffer); const buf = ctx.createBuffer(1, n, rate); const ch = buf.getChannelData(0);
       for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
       const src = ctx.createBufferSource(); src.buffer = buf; src.connect(an);
-      if (!firstAudio) { firstAudio = performance.now(); setOrb("speaking"); tick(); at = ctx.currentTime + 0.05; }
+      if (!firstAudio) { firstAudio = performance.now(); setOrb("speaking"); tick(); at = ctx.currentTime + 0.05; stopPlayback.current = () => { try { ctx.close(); } catch { /* already closed */ } }; startBargeIn(); }
       at = Math.max(at, ctx.currentTime); src.start(at); at += buf.duration;
     };
     const reader = res.body.getReader(); const dec = new TextDecoder(); let pending = "";
@@ -367,7 +404,11 @@ export default function PublicPersona() {
         }
       }
     } catch { setErr("Voice stream interrupted."); }
-    const finish = () => { cancelAnimationFrame(raf.current); setLevel(0); setOrb("idle"); ctx.close(); afterSpeaking?.(); };
+    const finish = () => {
+      cancelAnimationFrame(raf.current); setLevel(0); stopBarge(); stopPlayback.current = null;
+      if (interrupted.current) { interrupted.current = false; setOrb(callActive.current ? "listening" : "idle"); try { ctx.close(); } catch { /* already closed */ } return; }
+      setOrb("idle"); ctx.close(); afterSpeaking?.();
+    };
     if (firstAudio) setTimeout(finish, Math.max(0, (at - ctx.currentTime) * 1000) + 150);
     else if (mock || speakLocal.length) {
       cancelAnimationFrame(raf.current); setLevel(0); ctx.close();
