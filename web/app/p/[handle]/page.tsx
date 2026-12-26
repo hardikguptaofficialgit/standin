@@ -108,6 +108,9 @@ export default function PublicPersona() {
   const askedFor = useRef<string>("");
   // The visitor's own words, held so the unanswered offer sends exactly what they asked.
   const [askHardik, setAskHardik] = useState<{ q: string; state: "offer" | "sending" | "sent" | "already" | "quiet" } | null>(null);
+  // A call can end because the server ended it - the time limit or a long silence - and it says why in
+  // its own words. The page shows that sentence as it arrives instead of inventing a limit of its own.
+  const [callEnded, setCallEnded] = useState<{ reason?: string; notice?: string } | null>(null);
   const barge = useRef<{ stop: () => void } | null>(null);
   const stopPlayback = useRef<(() => void) | null>(null);
   const interrupted = useRef(false);
@@ -367,7 +370,7 @@ export default function PublicPersona() {
     } catch { /* mic unavailable: turn-based behaviour, as before */ }
   }
 
-  function beginCall() { callActive.current = true; setNote("Live conversation on — pause briefly when you finish speaking."); startTalk(); }
+  function beginCall() { callActive.current = true; setCallEnded(null); setNote("Live conversation on — pause briefly when you finish speaking."); startTalk(); }
   function endCall() {
     callActive.current = false; speechSynthesis?.cancel(); cancelAnimationFrame(raf.current); stopBarge(); stopPlayback.current = null; interrupted.current = false;
     try { if (sttSocket.current?.readyState === WebSocket.OPEN) sttSocket.current.send("end"); } catch { /* already closing */ }
@@ -451,6 +454,7 @@ export default function PublicPersona() {
             setMsgs((m) => { const c = [...m]; c[c.length - 1] = { ...c[c.length - 1], text: r }; return c; });
           } else if (e.type === "audio") { if (e.mock) mock = true; else play(e.pcm); }
           else if (e.type === "speak_fallback") speakLocal.push(e.text);
+          else if (e.type === "call_ended") { setCallEnded({ reason: e.reason, notice: e.notice }); endCall(); }
           else if (e.type === "done") {
             if (e.reply) setMsgs((m) => { const c = [...m]; c[c.length - 1] = { role: "persona", text: e.reply, tools: e.tools }; return c; });
             if (DEV && e.fallback?.length) setNote(`Fallback: ${e.fallback.join(", ")}`);
@@ -586,6 +590,11 @@ export default function PublicPersona() {
             )}
 
             <div className="flex flex-col items-center">
+              {callEnded && !callActive.current && (
+                <div className="hairline mb-2 w-full max-w-[430px] rounded-2xl bg-white/80 px-3.5 py-3 text-center">
+                  <div className="eyebrow">Call ended</div>
+                  <p className="mt-1 text-[12.5px] leading-snug text-ink-soft">{callEnded.notice || "The call has ended. You can start it again whenever you like."}</p>
+                </div>)}
               {note && <div className="mb-2 text-center text-[11.5px] text-ink-mute">{note}</div>}
               <motion.button aria-label={callActive.current ? "End live conversation" : "Start live conversation"} whileTap={{ scale: 0.94 }} onClick={() => callActive.current ? endCall() : beginCall()}
                 className="grid h-14 w-14 place-items-center rounded-full text-white" style={{ background: orb === "listening" ? accent.deep : "var(--color-ink)" }}>
