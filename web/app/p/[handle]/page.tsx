@@ -95,7 +95,9 @@ function BookingDetailsForm({ draft, onSubmit, disabled = false }: { draft: Book
       <input required autoComplete="name" className="field h-9 text-[12px]" placeholder="Your name" value={details.name} onChange={(event) => setDetails({ ...details, name: event.target.value })} />
       <input required type="email" autoComplete="email" className="field h-9 text-[12px]" placeholder="you@email.com" value={details.email} onChange={(event) => setDetails({ ...details, email: event.target.value })} />
     </div>
-    <input className="field mt-1.5 h-9 w-full text-[12px]" placeholder="What is it about? (optional)" value={details.topic} onChange={(event) => setDetails({ ...details, topic: event.target.value })} />
+    <textarea className="field mt-1.5 min-h-[62px] w-full resize-y py-1.5 text-[12px]" maxLength={400}
+      placeholder="What do you want to talk about? One or two lines, so the call starts warm." value={details.topic}
+      onChange={(event) => setDetails({ ...details, topic: event.target.value })} />
     <button type="submit" disabled={disabled} className="mt-2 h-9 w-full rounded-full bg-ink text-[12px] font-medium text-canvas disabled:cursor-not-allowed disabled:opacity-40">{disabled ? "Confirming…" : "Confirm booking"}</button>
   </form>;
 }
@@ -996,6 +998,11 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
         <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">{state.token
           ? "The link above moves or cancels this booking. Keep the calendar file and you always have the details."
           : `If that time stops working, ask ${first}\u2019s StandIn in the chat and it will find another one.`}</p>
+        <div className="mt-3 rounded-xl bg-paper-2/60 px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+          <span className="font-medium text-ink">What happens next. </span>
+          {f.topic ? `${first} gets what you wrote about the call, so it starts on the thing you asked. ` : `${first} gets the time and your email. `}
+          You have the time in the calendar file above; nothing else is needed from you.
+        </div>
       </div>
     </div>);
   }

@@ -3,7 +3,7 @@ minus busy time from existing bookings and, when connected, Google Calendar free
 import datetime as dt, json, urllib.parse, httpx
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-DEFAULT_RULES = {"days": [0, 1, 2, 3, 4], "start": "10:00", "end": "18:00", "duration": 30, "buffer": 15, "notice": 12, "max_days": 60, "blocked_dates": [], "date_overrides": {}}
+DEFAULT_RULES = {"days": [0, 1, 2, 3, 4], "start": "10:00", "end": "18:00", "duration": 30, "buffer": 15, "notice": 12, "max_days": 60, "daily": 4, "blocked_dates": [], "date_overrides": {}}
 
 def _valid_date(value):
     try:
@@ -34,7 +34,7 @@ def normalize_rules(value):
         r["days"] = sorted({int(x) for x in days if str(x).strip().lstrip("-").isdigit() and 0 <= int(x) <= 6})
     r["start"] = _valid_time(source.get("start"), r["start"])
     r["end"] = _valid_time(source.get("end"), r["end"])
-    for key, low, high, fallback in (("duration", 10, 240, 30), ("buffer", 0, 240, 15), ("notice", 0, 24 * 30, 12), ("max_days", 1, 370, 60)):
+    for key, low, high, fallback in (("duration", 10, 240, 30), ("buffer", 0, 240, 15), ("notice", 0, 24 * 30, 12), ("max_days", 1, 370, 60), ("daily", 0, 24, 4)):
         try: number = int(source.get(key, fallback))
         except (TypeError, ValueError): number = fallback
         r[key] = max(low, min(high, number))
@@ -112,6 +112,26 @@ def generate(rules, busy, days=7, now=None, limit=12, per_day=None):
                 if len(out) >= limit: return out
             st += dur + buf
     return out
+
+def day_counts(bookings):
+    """How many meetings already sit on each date, keyed by YYYY-MM-DD."""
+    out = {}
+    for b in bookings or []:
+        day = str(getattr(b, "start", ""))[:10]
+        if day: out[day] = out.get(day, 0) + 1
+    return out
+
+def cap_by_day(slots, rules, bookings):
+    """Drop slots on a day that has already taken its fill. A cap of 0 means no cap."""
+    daily = int((rules or {}).get("daily") or 0)
+    if daily <= 0: return slots
+    counts = day_counts(bookings)
+    return [x for x in slots if counts.get(str(x["start"])[:10], 0) < daily]
+
+def day_is_full(rules, bookings, start) -> bool:
+    daily = int((rules or {}).get("daily") or 0)
+    if daily <= 0: return False
+    return day_counts(bookings).get(str(start)[:10], 0) >= daily
 
 def is_valid(rules, busy, start, now=None):
     if not isinstance(start, str): return False

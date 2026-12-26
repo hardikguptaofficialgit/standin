@@ -735,7 +735,9 @@ def public_slots(handle: str, days: int = 14, s=Depends(db)):
     try: days = max(1, min(int(days), 370))
     except (TypeError, ValueError): days = 14
     slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days, limit=500, per_day=8)
-    return {"minutes": int(rules["duration"]), "slots": [{"start": x["start"], "label": calendar_svc.label(dt.datetime.fromisoformat(x["start"]))} for x in slots]}
+    slots = calendar_svc.cap_by_day(slots, rules, bookings)
+    return {"minutes": int(rules["duration"]), "daily": int(rules.get("daily") or 0),
+            "slots": [{"start": x["start"], "label": calendar_svc.label(dt.datetime.fromisoformat(x["start"]))} for x in slots]}
 
 @app.post("/api/p/{handle}/book")
 def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depends(db)):
@@ -754,8 +756,11 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", start): raise HTTPException(422, "Choose a valid time slot.")
     if s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start, Booking.status != "cancelled")):
         raise HTTPException(409, "That time was just taken. Pick another.")
+    if calendar_svc.day_is_full(rules, bookings, start):
+        _cap = int(rules["daily"])
+        raise HTTPException(409, f"That day already has {_cap} meeting{'' if _cap == 1 else 's'} booked. Pick another day.")
     if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, bookings, 30), start): raise HTTPException(409, "That time was just taken. Pick another.")
-    topic = b.topic.strip()[:120]
+    topic = " ".join(b.topic.split())[:400]   # the pre-call form: what they want to talk about
     try: ev = calendar_svc.book_safe(cal, start, dur, f"{topic or 'Meeting'} with {name}", email)
     except Exception as e:
         # Which failure it is decides what the owner has to do about it, so it is logged with
@@ -827,7 +832,9 @@ def booking_get(token: str, s=Depends(db)):
     out = booking_public(b, p)
     if out["status"] == "confirmed" and p and p.published:
         owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s); rules = calendar_svc.rules_of(p)
-        slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, _live_bookings(s, p.id, b.id), 14), days=14, limit=60, per_day=6)
+        live = _live_bookings(s, p.id, b.id)
+        slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, live, 14), days=14, limit=60, per_day=6)
+        slots = calendar_svc.cap_by_day(slots, rules, live)
         # The booking's own time is not an alternative to itself, so it never appears in the list.
         out["slots"] = [{"start": x["start"], "label": x["label"]} for x in slots if x["start"] != b.start]
     return out
@@ -1122,8 +1129,12 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         duplicate = s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start, Booking.status != "cancelled"))
         if duplicate:
             return {"booked": False, "booking_status": "conflict", "error": "That slot has already been booked. Please choose another available slot."}
+        if calendar_svc.day_is_full(rules, bookings, start):
+            alt = calendar_svc.cap_by_day(calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, 7), limit=8), rules, bookings)[:4]
+            return {"booked": False, "booking_status": "conflict",
+                    "error": f"That day already has {int(rules['daily'])} meeting{'' if int(rules['daily']) == 1 else 's'} booked.", "alternatives": alt}
         if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, bookings, 30), start):
-            alt = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, 7), limit=4)
+            alt = calendar_svc.cap_by_day(calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, 7), limit=8), rules, bookings)[:4]
             return {"booked": False, "booking_status": "conflict", "error": "That time is outside availability or already taken.", "alternatives": alt}
         try:
             ev = calendar_svc.book_safe(cal, start, dur, f"{args.get('topic') or 'Meeting'} with {guest_name}", guest_email)

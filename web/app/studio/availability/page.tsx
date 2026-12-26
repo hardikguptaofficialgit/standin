@@ -7,7 +7,7 @@ import { Card, Pill } from "@/components/ui";
 import { useStudio, useUnsavedGuard, savePersona, Page } from "../ctx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const DEF = { days: [0, 1, 2, 3, 4], start: "10:00", end: "18:00", duration: 30, buffer: 15, notice: 12, max_days: 60, blocked_dates: [] as string[], date_overrides: {} as Record<string, { enabled?: boolean; start?: string; end?: string }> };
+const DEF = { days: [0, 1, 2, 3, 4], start: "10:00", end: "18:00", duration: 30, buffer: 15, notice: 12, max_days: 60, daily: 4, blocked_dates: [] as string[], date_overrides: {} as Record<string, { enabled?: boolean; start?: string; end?: string }> };
 
 function keyOf(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
 function labelOf(date: Date, options: Intl.DateTimeFormatOptions) { return date.toLocaleDateString("en-IN", options); }
@@ -23,7 +23,7 @@ export default function Availability() {
   useUnsavedGuard(dirty);
   const up = (k: string, v: any) => setAv((x: any) => ({ ...x, [k]: v }));
   const selectedOverride = selectedDate && av.date_overrides?.[selectedDate] && typeof av.date_overrides[selectedDate] === "object" ? av.date_overrides[selectedDate] : null;
-  const err = !Array.isArray(av.days) || !av.days.length ? "Pick at least one day." : av.start >= av.end ? "End time must be after start time." : av.duration < 10 || av.duration > 240 ? "Length must be 10 to 240 minutes." : av.buffer < 0 || av.notice < 0 || av.max_days < 1 || av.max_days > 370 ? "Buffer, notice and booking window must be valid." : Object.entries(av.date_overrides || {}).some(([, x]: any) => x && x.enabled !== false && (!x.start || !x.end || x.start >= x.end)) ? "Every custom date needs a valid start and end time." : "";
+  const err = !Array.isArray(av.days) || !av.days.length ? "Pick at least one day." : av.start >= av.end ? "End time must be after start time." : av.duration < 10 || av.duration > 240 ? "Length must be 10 to 240 minutes." : av.buffer < 0 || av.notice < 0 || av.max_days < 1 || av.max_days > 370 || av.daily < 0 || av.daily > 24 ? "Buffer, notice, booking window and the daily cap must be valid." : Object.entries(av.date_overrides || {}).some(([, x]: any) => x && x.enabled !== false && (!x.start || !x.end || x.start >= x.end)) ? "Every custom date needs a valid start and end time." : "";
   const monthCells = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
     const offset = (first.getDay() + 6) % 7;
@@ -51,7 +51,7 @@ export default function Availability() {
             <label className="text-[12.5px] text-ink-soft">From (IST)<input type="time" value={av.start} onChange={(e) => up("start", e.target.value)} className="field clay-pressed mt-1 w-full text-ink" /></label>
             <label className="text-[12.5px] text-ink-soft">To (IST)<input type="time" value={av.end} onChange={(e) => up("end", e.target.value)} className="field clay-pressed mt-1 w-full text-ink" /></label>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-4">{([["duration", "Meeting length (min)"], ["buffer", "Buffer between (min)"], ["notice", "Minimum notice (hours)"], ["max_days", "Booking window (days)"]] as const).map(([k, l]) => (
+          <div className="mt-3 grid gap-3 sm:grid-cols-5">{([["duration", "Meeting length (min)"], ["buffer", "Buffer between (min)"], ["notice", "Minimum notice (hours)"], ["max_days", "Booking window (days)"], ["daily", "Meetings per day (0 = no cap)"]] as const).map(([k, l]) => (
             <label key={k} className="text-[12.5px] text-ink-soft">{l}<input type="number" min={0} value={av[k]} onChange={(e) => up(k, +e.target.value)} className="field clay-pressed mt-1 w-full text-ink" /></label>))}</div>
           {err && <p className="mt-3 text-[12.5px] text-peach-deep">{err}</p>}
         </Card>

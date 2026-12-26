@@ -38,7 +38,12 @@ export default function Bookings() {
         {!ov ? <Skeleton rows={4} /> : list.length === 0 ? <Empty icon={<CalendarCheck size={18} />} title={tab === "up" ? "No upcoming bookings" : "No past bookings"} sub="Bookings show up here as soon as a visitor picks a time." /> :
           <div className="divide-y divide-rule">{list.map((b: any) => (
             <div key={b.id} className="flex flex-wrap items-center gap-3 px-2 py-2.5 text-[13px]">
-              <div className="min-w-0 flex-1"><div className="font-medium">{b.guest_name || "Guest"} <span className="font-normal text-ink-mute">{b.guest_email}</span></div><div className="text-[12.5px] text-ink-soft">{b.topic || "Meeting"}</div></div>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{b.guest_name || "Guest"} <span className="font-normal text-ink-mute">{b.guest_email}</span></div>
+                {b.topic
+                  ? <div className="mt-0.5 text-[12.5px] leading-snug text-ink-soft"><span className="text-ink-mute">Wants to talk about: </span>{b.topic}</div>
+                  : <div className="mt-0.5 text-[12.5px] text-ink-mute">No topic given</div>}
+              </div>
               <Pill tone={b.calendar_event_id?.startsWith("mock-") ? "butter" : "mint"}>{b.calendar_event_id?.startsWith("mock-") ? "Demo calendar" : "Google Calendar"}</Pill>
               {(b.status || "confirmed") === "cancelled" && <Pill tone="white">Cancelled</Pill>}
               <Pill tone="white">{fmtIST(b.start + "+05:30")}</Pill>
