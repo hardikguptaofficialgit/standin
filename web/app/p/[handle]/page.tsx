@@ -35,6 +35,10 @@ const LANG_CHOICES: [string, string, string][] = [
 // The chip only ever claims a language the answer actually arrived in.
 const SCRIPT: Record<string, RegExp> = { hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/ };
 const answeredIn = (text: string, code: string) => { if (!text) return false; if (code === "en") return !/[\u0900-\u0D7F]/.test(text); const re = SCRIPT[code]; return re ? re.test(text) : false; };
+// Saya is told to say it does not know rather than guess. When that is what came back, the visitor
+// gets one way forward instead of a dead end. The offer is phrased as an offer, so it stays true
+// even if the answer was partial.
+const LOOKS_UNANSWERED = /(\b(?:i (?:do not|don't) know|i (?:am|'m) not sure|i (?:do not|don't) have (?:that|this|any)|i (?:could not|couldn't) find|not (?:sure|certain)|no information)\b|नहीं पता|जानकारी नहीं|पता नहीं|mujhe nahi pata|pata nahi)/i;
 const LANG: Record<string, string> = { hinglish: "Hinglish", "hi-IN": "Hindi", "ta-IN": "Tamil", "en-IN": "English", "te-IN": "Telugu", "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi" };
 const linkLabel = (link: { label?: string; url: string }) => {
   if (link.label?.trim()) return link.label.trim();
@@ -102,6 +106,8 @@ export default function PublicPersona() {
   const [, setTick] = useState(0);
   const voiceSince = useRef(0);
   const askedFor = useRef<string>("");
+  // The visitor's own words, held so the unanswered offer sends exactly what they asked.
+  const [askHardik, setAskHardik] = useState<{ q: string; state: "offer" | "sending" | "sent" | "already" | "quiet" } | null>(null);
   const barge = useRef<{ stop: () => void } | null>(null);
   const stopPlayback = useRef<(() => void) | null>(null);
   const interrupted = useRef(false);
@@ -182,7 +188,7 @@ export default function PublicPersona() {
     if (!t.trim() || busy) return;
     const requestStarted = performance.now();
     const streamId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-    setMsgs((m) => [...m, { role: "visitor", text: t }, { role: "persona", text: "", id: streamId }]); setText(""); setBusy(true); setFailed(null);
+    setMsgs((m) => [...m, { role: "visitor", text: t }, { role: "persona", text: "", id: streamId }]); setText(""); setBusy(true); setFailed(null); setAskHardik(null);
     setStatus({ label: "Thinking", since: performance.now() });
     try {
       const response = await fetch(`${API}/api/p/${handle}/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: JSON.stringify({ text: t, conversation_id: cid }) });
@@ -198,7 +204,7 @@ export default function PublicPersona() {
           if (event.type === "conversation") setCid(event.conversation_id);
           else if (event.type === "text") { setStatus((current) => current && current.label === "Writing" ? current : { label: "Writing the answer", since: current?.since || performance.now() }); setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], text: `${next[index].text}${event.delta}` }; return next; }); }
           else if (event.type === "tool") { tools = [...tools, { name: event.name, result: event.result }]; setStatus((current) => ({ label: event.name === "check_availability" ? "Checking the calendar" : event.name === "book_meeting" ? "Booking the meeting" : "Saving your details", since: current?.since || performance.now() })); }
-          else if (event.type === "done") { setStatus(null); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
+          else if (event.type === "done") { setStatus(null); if (!event.takeover && LOOKS_UNANSWERED.test(event.reply || "")) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
       }
@@ -208,6 +214,23 @@ export default function PublicPersona() {
       setMsgs((messages) => messages.filter((message) => !(message.id === streamId && !message.text)));
     }
     finally { setBusy(false); setStatus(null); }
+  }
+
+  async function askTheOwner() {
+    if (!askHardik || askHardik.state !== "offer") return;
+    const question = askHardik.q;
+    setAskHardik({ q: question, state: "sending" });
+    try {
+      const response = await fetch(`${API}/api/p/${handle}/questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) },
+        body: JSON.stringify({ text: question, conversation_id: cid || undefined, language: (lang || "").split("-")[0] || undefined }),
+      });
+      if (response.status === 429 || response.status === 422) { setAskHardik({ q: question, state: "quiet" }); return; }
+      if (!response.ok) { setAskHardik({ q: question, state: "quiet" }); return; }
+      const data = await response.json().catch(() => ({}));
+      setAskHardik({ q: question, state: data?.duplicate ? "already" : "sent" });
+    } catch { setAskHardik({ q: question, state: "quiet" }); }
   }
 
   function meter(stream: MediaStream | null, el?: HTMLAudioElement) {
@@ -649,6 +672,23 @@ export default function PublicPersona() {
                 className="pointer-events-auto rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-canvas shadow-[0_4px_14px_rgba(23,23,26,0.22)]">Jump to latest</button>
             </div>)}
         </div>
+        {/* A non-answer gets one way forward instead of a dead end: the visitor's own words go to the
+            owner's queue, and the page says plainly what happened. */}
+        {askHardik && mode === "chat" && (
+          <div className="hairline mx-1 mb-1 rounded-2xl bg-white/70 px-3.5 py-3">
+            {askHardik.state === "offer" && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="eyebrow">Not covered here</div>
+                  <p className="mt-1 text-[12.5px] leading-snug text-ink-soft">This is not on {first}&rsquo;s page yet. Send the question and {first} can answer it himself.</p>
+                </div>
+                <button type="button" onClick={askTheOwner} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas">Send to {first}</button>
+              </div>)}
+            {askHardik.state === "sending" && <p className="text-[12.5px] text-ink-soft">Sending&hellip;</p>}
+            {(askHardik.state === "sent" || askHardik.state === "already") && (
+              <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-ink-soft"><Check size={13} className="mt-0.5 shrink-0" />{askHardik.state === "sent" ? <>Sent. {first} will see this question.</> : <>Already in {first}&rsquo;s queue.</>}</p>)}
+            {askHardik.state === "quiet" && <p className="text-[12.5px] leading-snug text-ink-soft">That is enough for now. Try again in a little while.</p>}
+          </div>)}
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="clay-sm m-1 flex items-center gap-1 bg-white p-1">
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${first}...`} className="h-9 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] outline-none placeholder:text-ink-mute" />
           {/* The language belongs with the message being written, not in the header. Same switch as
