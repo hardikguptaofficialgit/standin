@@ -15,6 +15,8 @@ type Slot = { start: string; label: string };
 type Booking = {
   token: string; start: string; label: string; minutes: number; topic: string; status: string;
   owner: string; handle: string; on_calendar: boolean; slots?: Slot[]; moved_from?: string;
+  // Only present on the cancel response.
+  calendar_removed?: boolean; already?: boolean;
 };
 
 const IST = "+05:30";
