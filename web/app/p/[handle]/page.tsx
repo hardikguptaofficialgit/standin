@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowUpRight, Check, Clock, Microphone as Mic, PaperPlaneRight as Send, ChatCircle as MessageSquare, Waveform as AudioLines, Stop as Square, CalendarCheck, UserPlus, MagnifyingGlass as Search, SquaresFour, X } from "@phosphor-icons/react";
+import { ArrowUpRight, Check, Clock, Translate as Languages, Microphone as Mic, PaperPlaneRight as Send, ChatCircle as MessageSquare, Waveform as AudioLines, Stop as Square, CalendarCheck, UserPlus, MagnifyingGlass as Search, SquaresFour, X } from "@phosphor-icons/react";
 import { api, API, connectWs, Persona, ACCENTS, encodeWav, token } from "@/lib/api";
 import { Backdrop, Logo, Pill, SayaLoader } from "@/components/ui";
 import { Orb } from "@/components/Orb";
@@ -19,6 +19,22 @@ const TOOL_LABEL: Record<string, [string, any, string]> = {
 // Pipeline internals (provider fallbacks, stage timings) are for development only. A visitor
 // sees a product, not a debug readout. Set NEXT_PUBLIC_SAYA_DEBUG=1 to bring them back.
 const DEV = process.env.NEXT_PUBLIC_SAYA_DEBUG === "1";
+// Asking in words is the honest switch: it is a real message the visitor sends, it shows up in
+// the transcript, and the model already answers in the caller's language.
+const LANG_CHOICES: [string, string, string][] = [
+  ["en", "English", "Please answer in English from now on."],
+  ["hi", "Hindi", "\u0905\u092c \u0938\u0947 \u0939\u093f\u0902\u0926\u0940 \u092e\u0947\u0902 \u091c\u0935\u093e\u092c \u0926\u0947\u0902\u0964"],
+  ["ta", "Tamil", "\u0b87\u0ba9\u0bbf \u0ba4\u0bae\u0bbf\u0bb4\u0bbf\u0bb2\u0bcd \u0baa\u0ba4\u0bbf\u0bb2\u0bcd \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd."],
+  ["te", "Telugu", "\u0c07\u0c2a\u0c4d\u0c2a\u0c1f\u0c3f \u0c28\u0c41\u0c02\u0c1a\u0c3f \u0c24\u0c46\u0c32\u0c41\u0c17\u0c41\u0c32\u0c4b \u0c38\u0c2e\u0c3e\u0c27\u0c3e\u0c28\u0c02 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f."],
+  ["kn", "Kannada", "\u0c87\u0ca8\u0ccd\u0ca8\u0cc1 \u0cae\u0cc1\u0c82\u0ca6\u0cc6 \u0c95\u0ca8\u0ccd\u0ca8\u0ca1\u0ca6\u0cb2\u0ccd\u0cb2\u0cbf \u0c89\u0ca4\u0ccd\u0ca4\u0cb0\u0cbf\u0cb8\u0cbf."],
+  ["bn", "Bengali", "\u098f\u0996\u09a8 \u09a5\u09c7\u0995\u09c7 \u09ac\u09be\u0982\u09b2\u09be\u09df \u0989\u09a4\u09cd\u09a4\u09b0 \u09a6\u09be\u0993\u0964"],
+  ["mr", "Marathi", "\u0906\u0924\u093e\u092a\u093e\u0938\u0942\u0928 \u092e\u0930\u093e\u0920\u0940\u0924 \u0909\u0924\u094d\u0924\u0930 \u0926\u0947."],
+  ["gu", "Gujarati", "\u0ab9\u0ab5\u0ac7\u0aa5\u0ac0 \u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4\u0ac0\u0aae\u0abe\u0a82 \u0a9c\u0ab5\u0abe\u0aac \u0a86\u0aaa\u0acb."],
+  ["ml", "Malayalam", "\u0d07\u0d28\u0d3f \u0d2e\u0d32\u0d2f\u0d3e\u0d33\u0d24\u0d4d\u0d24\u0d3f\u0d7d \u0d2e\u0d31\u0d41\u0d2a\u0d1f\u0d3f \u0d2a\u0d31\u0d2f\u0d42."],
+];
+// The chip only ever claims a language the answer actually arrived in.
+const SCRIPT: Record<string, RegExp> = { hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/ };
+const answeredIn = (text: string, code: string) => { if (!text) return false; if (code === "en") return !/[\u0900-\u0D7F]/.test(text); const re = SCRIPT[code]; return re ? re.test(text) : false; };
 const LANG: Record<string, string> = { hinglish: "Hinglish", "hi-IN": "Hindi", "ta-IN": "Tamil", "en-IN": "English", "te-IN": "Telugu", "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi" };
 const linkLabel = (link: { label?: string; url: string }) => {
   if (link.label?.trim()) return link.label.trim();
@@ -82,6 +98,7 @@ export default function PublicPersona() {
   const [atBottom, setAtBottom] = useState(true);
   const [, setTick] = useState(0);
   const voiceSince = useRef(0);
+  const askedFor = useRef<string>("");
   const barge = useRef<{ stop: () => void } | null>(null);
   const stopPlayback = useRef<(() => void) | null>(null);
   const interrupted = useRef(false);
@@ -171,7 +188,7 @@ export default function PublicPersona() {
           if (event.type === "conversation") setCid(event.conversation_id);
           else if (event.type === "text") { setStatus((current) => current && current.label === "Writing" ? current : { label: "Writing the answer", since: current?.since || performance.now() }); setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], text: `${next[index].text}${event.delta}` }; return next; }); }
           else if (event.type === "tool") { tools = [...tools, { name: event.name, result: event.result }]; setStatus((current) => ({ label: event.name === "check_availability" ? "Checking the calendar" : event.name === "book_meeting" ? "Booking the meeting" : "Saving your details", since: current?.since || performance.now() })); }
-          else if (event.type === "done") { setStatus(null); setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
+          else if (event.type === "done") { setStatus(null); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } })); }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
       }
@@ -660,6 +677,20 @@ export default function PublicPersona() {
         <section className="glass hidden min-h-[520px] min-h-0 flex-col p-2 lg:flex lg:h-full">
           <div className="flex items-center justify-between px-3 pb-2 pt-1">
             <span className="text-[12.5px] text-ink-mute">{first}&rsquo;s Saya</span>
+            <div className="flex items-center gap-2.5">
+            {/* The language switch sits with the tabs, not against the name. Its list leads with the
+                languages the owner actually speaks, then the rest of what Saya can answer in. */}
+            <label className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-mute">
+              <Languages size={13} />
+              <span>{lang ? "Answering in" : "Answer in"}</span>
+              <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
+                aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
+                className="hairline h-7 rounded-full bg-white/80 px-2 pr-1 text-[11.5px] text-ink-soft">
+                {!lang && <option value="">{p.languages?.length ? "Same as " + first : "Language"}</option>}
+                {[...LANG_CHOICES].sort((a, b) => { const own = (c: string) => ((p.languages || []).includes(c) || (p.languages || []).includes(`${c}-IN`) ? 0 : 1); return own(a[0]) - own(b[0]); }).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+              </select>
+            </label>
+            <span className="h-4 w-px bg-rule/60" />
             <div className="clay-pressed flex p-0.5">
               {TABS.map(([m, label, I]) => (
                 <button key={m} onClick={() => setMode(m)} className="relative flex h-7 items-center rounded-[10px] px-3 text-[12.5px] font-medium">
@@ -667,6 +698,7 @@ export default function PublicPersona() {
                   <span className="relative flex items-center gap-1.5"><I size={13} />{label}</span>
                 </button>
               ))}
+            </div>
             </div>
             {/* The sidebar carries the booking button from lg up. Below that it is off screen, so this
                 one appears instead. Never both at once. */}
