@@ -61,7 +61,7 @@ export default function BackendStatus() {
       aria-hidden={!visible}
       className={`pointer-events-none fixed left-1/2 top-4 z-[100] w-[min(calc(100vw-2rem),30rem)] -translate-x-1/2 transition-all duration-300 ease-out ${visible ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}
     >
-      <div className={`pointer-events-auto flex items-center justify-center gap-3 rounded-full border px-4 py-2.5 text-center text-[12.5px] leading-5 shadow-[0_10px_30px_rgba(36,31,48,0.12)] backdrop-blur-md border-peach-deep/30 bg-peach/95 text-ink`}>
+      <div className={`flex items-center justify-center gap-3 rounded-full border px-4 py-2.5 text-center text-[12.5px] leading-5 shadow-[0_10px_30px_rgba(36,31,48,0.12)] backdrop-blur-md border-peach-deep/30 bg-peach/95 text-ink ${visible ? "pointer-events-auto" : "pointer-events-none"}`}>
         <span>StandIn’s backend or database is temporarily unreachable. It may be restarting or offline.</span>
         <button onClick={() => void check()} className="shrink-0 font-semibold underline underline-offset-2 hover:text-ink-soft">Retry</button>
       </div>
