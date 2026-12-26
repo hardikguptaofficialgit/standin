@@ -141,7 +141,11 @@ def dev_login(b: DevLogin, s=Depends(db)):
     return {"token": sess.id, "owner": public_owner(o)}
 
 AUTH_SCOPES = "openid email profile"
-CALENDAR_SCOPES = "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly"
+# gmail.send is here so one consent covers everything the product does with his Google account:
+# reading his calendar, writing bookings to it, and emailing him from his own address. It is not
+# granted by the existing tokens, which is why sending reports no_scope until he approves once more.
+CALENDAR_SCOPES = ("openid email profile https://www.googleapis.com/auth/calendar.events "
+                   "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.send")
 OAUTH_STATE_COOKIE = "standin_oauth_state"
 OAUTH_STATE_TTL = 600
 
