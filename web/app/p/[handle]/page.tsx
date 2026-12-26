@@ -464,6 +464,17 @@ export default function PublicPersona() {
   const orbFill = accent.soft;
   const share = typeof window !== "undefined" ? window.location.href : "";
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
+  // The trust card states only what this page actually holds, so it can never promise knowledge the
+  // persona does not have. Counts come from the fields the visitor can already see.
+  const knows: string[] = [];
+  if (p.headline || p.bio) knows.push(`what ${first} does`);
+  if (p.rates) knows.push("rates");
+  if (p.faqs.length === 1) knows.push("1 answer written on the page");
+  else if (p.faqs.length > 1) knows.push(`${p.faqs.length} answers written on the page`);
+  if (p.links.length === 1) knows.push("1 link");
+  else if (p.links.length > 1) knows.push(`${p.links.length} links`);
+  if (spoken.length === 1) knows.push(`the language ${first} speaks`);
+  else if (spoken.length > 1) knows.push(`the languages ${first} speaks`);
   const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
   // Questions a visitor can actually ask this persona. Their own FAQ first, then what the page
   // already knows about them, so a Saya with no documents is never a blank box.
@@ -659,6 +670,14 @@ export default function PublicPersona() {
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{linkLabel(l)}</span><ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
               </a>))}
           </div>}
+          <div className="glass p-4">
+            <div className="eyebrow mb-2">What Saya knows</div>
+            <p className="text-[12.5px] leading-relaxed text-ink-soft">{knows.length ? <>Only what {first} put here: {knows.join(", ")}.</> : <>Only what {first} put here. There is not much on this page yet, so it will say so rather than guess.</>}</p>
+            <div className="mt-3 space-y-1.5 border-t border-rule pt-3 text-[12px] leading-snug text-ink-mute">
+              <p className="flex gap-1.5"><Check size={12} className="mt-0.5 shrink-0 text-ink-mute" />It says so when it does not know, instead of guessing.</p>
+              <p className="flex gap-1.5"><Check size={12} className="mt-0.5 shrink-0 text-ink-mute" />It books nothing until you pick a time and confirm it.</p>
+            </div>
+          </div>
           {p.faqs?.[0]?.a && <div className="glass p-4">
             <div className="eyebrow mb-2">A real answer</div>
             <p className="text-[12.5px] font-medium leading-snug text-ink">&ldquo;{p.faqs[0].q}&rdquo;</p>
