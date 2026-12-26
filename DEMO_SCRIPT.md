@@ -52,3 +52,30 @@ in that list comes back bad, fix it before rehearsing rather than on camera.
   stock voice today; the profile and the booking are the same either way."
 - If a turn is slow, the Talk tab shows Hear / Think / Speak timings, so say the timing out
   loud instead of waiting silently.
+
+## Recording a demo in this repo: what actually happens
+
+Learned the hard way while recording the Sarvam checkpoint clip. Read this before pointing a
+browser at `/p/<handle>` and expecting a turn.
+
+- **The turn does not fire on a pause in a headless setup.** The page's voice activity detection
+  runs off `requestAnimationFrame` and the turn-stop timer, and in a headless Chrome under Xvfb
+  it never fires. What sends the turn is the 28 second safety timeout in `startTalk()`. So a take
+  is about 50 seconds even when the question is three seconds long, and the text that gets sent
+  is whatever fragment the speech stream had when the timeout landed.
+- **Short questions get mangled.** A three second question comes back as "What does Hardy build?"
+  or "Work on work on."; an eight second, two-sentence question survives. Prefer a long question.
+- **Feed the microphone a file, once.** Chrome's `--use-file-for-fake-audio-capture` loops the
+  file, and a looping file makes the transcript repeat the question several times on screen.
+  Build the clip as the question followed by 40 seconds of silence.
+- **Click the start button from JavaScript.** `button[aria-label="Start live conversation"]` is
+  there and visible, but a normal Playwright click never fires it and times out after 30 seconds.
+  `eval_on_selector(..., 'el => el.click()')` works.
+- **Capture the screen with scrot, not ImageMagick's `import`.** The bundled ImageMagick has no
+  X11 delegate, so `import -window root` fails silently and you end up with an empty frame folder.
+  `ffmpeg` in this image has no `x11grab` either. Capture PNG frames with `scrot` and assemble them
+  with the concat demuxer.
+- **Record the audio from the sink.** Playback goes to a PulseAudio null sink; `parec` on its
+  monitor captures exactly what the page played, so the clip carries the real TTS output.
+- **Start the web server, take the shot and stop, all inside one shell call.** Long-lived
+  background processes here are killed between calls.
