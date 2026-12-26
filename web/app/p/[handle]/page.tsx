@@ -574,14 +574,27 @@ export default function PublicPersona() {
               Show the {msgs.length - 30} earlier message{msgs.length - 30 > 1 ? "s" : ""}
             </button>)}
           {msgs.length === 0 && (
-            <div className="mx-auto grid min-h-[calc(100%-0.5rem)] max-w-sm place-content-center text-center">
-              <div className="mx-auto w-fit"><Orb size={64} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} /></div>
-              <h2 className="display mt-2 text-[26px] leading-tight">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
-              <p className="mt-1 text-[13px] text-ink-soft">Ask about work, rates or availability. I can book a call. I speak {spokenList}.</p>
-              <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-                {askable.slice(0, 3).map((q) => <button key={q} onClick={() => send(q)} className="hairline h-7 rounded-full bg-white/80 px-3 text-[12.5px] text-ink-soft hover:bg-white hover:text-ink">{q}</button>)}
+            <div className="mx-auto flex min-h-[calc(100%-0.5rem)] w-full max-w-[540px] flex-col justify-center">
+              <div className="flex items-center gap-3">
+                <Orb size={56} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
+                <div className="min-w-0">
+                  <h2 className="display text-[25px] leading-tight">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
+                  <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">Ask about the work, the rates, or when there is time for a call.</p>
+                </div>
               </div>
-              {p.has_voice && <button onClick={() => setMode("voice")} className="mt-4 inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas"><AudioLines size={14} />Talk instead of typing</button>}
+              {/* The starters are the shape of the panel at rest: full-width rows, not pills in the
+                  middle of a void. Each one is a real message the visitor can send. */}
+              <div className="hairline mt-5 divide-y divide-rule/70 overflow-hidden rounded-2xl bg-white/65">
+                {askable.slice(0, 3).map((q) => (
+                  <button key={q} onClick={() => send(q)} className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white">
+                    <span className="text-[13.5px] text-ink">{q}</span>
+                    <ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
+                  </button>))}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                {p.has_voice && <button onClick={() => setMode("voice")} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas"><AudioLines size={14} />Talk instead of typing</button>}
+                <span className="text-[11.5px] text-ink-mute">Answers in {spokenList}</span>
+              </div>
             </div>
           )}
           <AnimatePresence initial={false}>
