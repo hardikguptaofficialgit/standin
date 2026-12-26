@@ -123,6 +123,12 @@ ALLOW_DEV_LOGIN = os.getenv("ALLOW_DEV_LOGIN", "1") == "1"   # set 0 in producti
 # Only these addresses may create an owner or sign in. Empty = no restriction (local dev).
 ALLOWED_EMAILS = [x.strip().lower() for x in os.getenv("ALLOWED_EMAILS", "").split(",") if x.strip()]
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "30"))  # public chat/voice turns per IP per minute
+# The per-minute cap alone lets a script spend real money slowly: one call a second for an hour is
+# 3600 model turns and still under 30 a minute. These are the caps that bound the bill.
+CHAT_PER_IP_10MIN = int(os.getenv("CHAT_PER_IP_10MIN", "40"))
+VOICE_PER_IP_10MIN = int(os.getenv("VOICE_PER_IP_10MIN", "15"))
+TURNS_PER_HANDLE_HOUR = int(os.getenv("TURNS_PER_HANDLE_HOUR", "300"))   # chat + voice, per persona
+STT_SOCKETS_PER_IP_HOUR = int(os.getenv("STT_SOCKETS_PER_IP_HOUR", "60"))
 # A question a visitor types is unauthenticated and writes a row, so it is metered twice: per
 # visitor per persona, and in total per persona, so one visitor cannot fill another's list.
 QUESTION_PER_VISITOR_10MIN = int(os.getenv("QUESTION_PER_VISITOR_10MIN", "10"))

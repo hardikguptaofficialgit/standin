@@ -35,17 +35,39 @@ hub = Hub()
 
 # ---------------- hardening: per-IP rate limit on public turns, size caps, safe names ----------------
 from pathlib import Path as _P
-_hits = defaultdict(list)
+_hits = defaultdict(list)          # ip -> turns in the last minute
+_ip_10 = defaultdict(list)         # "kind|ip" -> turns in the last ten minutes
+_handle_hour = defaultdict(list)   # handle -> expensive turns in the last hour
+_ws_opens = defaultdict(list)      # ip -> speech socket opens in the last hour
+
+def _meter(bucket, key, limit: int, window: float) -> bool:
+    """Count this call against a bucket. False means the caller is over its limit."""
+    nowt = time.time()
+    q = [t for t in bucket[key] if nowt - t < window]
+    bucket[key] = q
+    if len(q) >= limit: return False
+    q.append(nowt); return True
+
+_TURN_KINDS = (("/chat", "chat", "CHAT_PER_IP_10MIN"), ("/voice", "voice", "VOICE_PER_IP_10MIN"))
+
 @app.middleware("http")
 async def rate_limit(request, call_next):
     path = request.url.path
     if request.method == "POST" and path.startswith("/api/p/"):
+        from fastapi.responses import JSONResponse
         ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "?"))
-        nowt = time.time(); q = [t for t in _hits[ip] if nowt - t < 60]
-        if len(q) >= config.RATE_LIMIT_PER_MIN:
-            from fastapi.responses import JSONResponse
+        if not _meter(_hits, ip, config.RATE_LIMIT_PER_MIN, 60):
             return JSONResponse({"detail": "Too many requests, try again in a minute."}, status_code=429, headers={"Retry-After": "60"})
-        q.append(nowt); _hits[ip] = q
+        # A minute cap does not bound a day, so the expensive turns are metered twice more: per
+        # visitor IP, and in total per persona so one caller cannot spend another's budget.
+        kind = next((k for suffix, k, _ in _TURN_KINDS if path.endswith(suffix) or path.endswith(suffix + "/stream")), "")
+        if kind:
+            limit = getattr(config, next(attr for suffix, k, attr in _TURN_KINDS if k == kind))
+            if not _meter(_ip_10, f"{kind}|{ip}", limit, 600):
+                return JSONResponse({"detail": "That is a lot of questions in a row. Try again in a few minutes."}, status_code=429, headers={"Retry-After": "600"})
+            handle = path.split("/")[3] if path.count("/") >= 3 else ""
+            if handle and not _meter(_handle_hour, handle, config.TURNS_PER_HANDLE_HOUR, 3600):
+                return JSONResponse({"detail": "This page has taken as many conversations as it can right now."}, status_code=429, headers={"Retry-After": "3600"})
     return await call_next(request)
 
 def safe_name(name: str) -> str:
@@ -1288,6 +1310,12 @@ async def ws_stt(ws: WebSocket, handle: str):
     final transcript lands in a few hundred milliseconds instead of a full REST call.
     """
     await ws.accept()
+    # A speech socket costs money from the first frame and never passes through the HTTP limiter,
+    # so each open is metered here. Closing politely beats leaving a script an open pipe.
+    ws_ip = (ws.headers.get("x-forwarded-for", "").split(",")[0].strip() or (ws.client.host if ws.client else "?"))
+    if not _meter(_ws_opens, ws_ip, config.STT_SOCKETS_PER_IP_HOUR, 3600):
+        await ws.send_json({"type": "error", "message": "Too many voice sessions from here. Try again later."})
+        await ws.close(); return
     if not config.SARVAM_API_KEY:
         await ws.send_json({"type": "error", "message": "Sarvam is not configured"}); await ws.close(); return
     import websockets as _websockets
