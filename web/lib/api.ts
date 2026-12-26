@@ -77,6 +77,8 @@ export type Persona = {
   id: string; handle: string; name: string; headline: string; bio: string; rates: string;
   faqs: { q: string; a: string }[]; links: { label: string; url: string }[]; tone: string; accent: string; has_voice: boolean; languages?: string[]; availability?: any; published?: boolean;
   avatar_url?: string; avatar_seed?: AvatarStyle;
+  // Sent by a server that enforces call limits; absent on older ones.
+  call_max_minutes?: number; call_silence_seconds?: number;
 };
 
 export type AvatarStyle = "saya-01" | "saya-02" | "saya-03" | "saya-04" | "saya-05" | "saya-06" | "saya-07" | "saya-08" | "saya-09" | "saya-10" | "saya-11" | "saya-12" | "critters-01" | "critters-02" | "critters-03" | "critters-04" | "critters-05" | "critters-06" | "critters-07" | "critters-08" | "critters-09" | "critters-10" | "critters-11" | "critters-12";

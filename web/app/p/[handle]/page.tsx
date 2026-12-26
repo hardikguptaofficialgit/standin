@@ -518,6 +518,10 @@ export default function PublicPersona() {
   const orbFill = accent.soft;
   const share = typeof window !== "undefined" ? window.location.href : "";
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
+  // The call limits are the server's, read from the same config the watchdog enforces. The numbers
+  // below are only a fallback for a server that does not send the fields yet.
+  const callMaxMinutes = typeof p.call_max_minutes === "number" && p.call_max_minutes > 0 ? p.call_max_minutes : 10;
+  const callSilenceSeconds = typeof p.call_silence_seconds === "number" && p.call_silence_seconds > 0 ? p.call_silence_seconds : 45;
   // The trust card states only what this page actually holds, so it can never promise knowledge the
   // persona does not have. Counts come from the fields the visitor can already see.
   const topicCards: { text: string; asked_count?: number }[] = (topics && topics.length ? topics : (p.faqs || []).map((f) => ({ text: f.q }))).slice(0, 4);
@@ -623,7 +627,7 @@ export default function PublicPersona() {
             {/* The limits are the server's, enforced by its watchdog, so the page states them as facts in
                 the one place they apply - before a visitor starts talking, not after a call stops. */}
             <div className="w-full max-w-[430px] border-t border-rule/70 pt-2.5 text-center text-[11.5px] leading-relaxed text-ink-mute">
-              A call ends after 10 minutes, or after 45 seconds with no sound. You are talking to an AI, not to {first}.
+              A call ends after {callMaxMinutes} {callMaxMinutes === 1 ? "minute" : "minutes"}, or after {callSilenceSeconds} {callSilenceSeconds === 1 ? "second" : "seconds"} with no sound. You are talking to an AI, not to {first}.
             </div>
           </div>
 
