@@ -1406,7 +1406,13 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                 yield ev({"type": "done", "reply": "", "takeover": True, "latency": lat | {"total_ms": ms()}}); return
             emb = p.voice_embedding if p.voice_embedding and "mock" not in p.voice_embedding else ""
             out = asyncio.Queue(); sentences_q = asyncio.Queue()
+            # The first speech socket connects now, while the model is still deciding what to say,
+            # so its handshake is not part of the wait for the first sound. Each following
+            # sentence opens its socket while the sentence before it is being spoken.
+            session = voice.tts_session(conv.language, emb)
+            warming = session.preopen()
             async def tts_worker():
+                nonlocal session, warming
                 seq = 0; mock = not config.voice_ready()
                 while (sent := await sentences_q.get()) is not None:
                     key = None
@@ -1418,8 +1424,15 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                                 await out.put({"type": "audio", "seq": seq, "pcm": base64.b64encode(pcm).decode(), "mock": mock}); seq += 1
                             continue
                     got = []
+                    current, ready = session, warming
+                    nxt = voice.tts_session(conv.language, emb)   # warm the next sentence now
+                    session, warming = nxt, nxt.preopen()
                     try:
-                        async for pcm in voice.tts_stream(sent, conv.language, emb):
+                        await ready
+                    except Exception:
+                        pass  # stream() opens its own socket when the warm one failed
+                    try:
+                        async for pcm in current.stream(sent):
                             got.append(pcm)
                             if "first_audio_ms" not in lat: lat["first_audio_ms"] = ms()
                             await out.put({"type": "audio", "seq": seq, "pcm": base64.b64encode(pcm).decode(), "mock": mock}); seq += 1
@@ -1428,6 +1441,8 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                         await out.put({"type": "speak_fallback", "text": sent})  # client speaks it with the browser voice
                     else:
                         if key and not mock: FILLER_CACHE[key] = got
+                    finally:
+                        await current.close()
                 await out.put(None)
             worker = asyncio.create_task(tts_worker())
             async def llm_worker():
@@ -1458,6 +1473,7 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
             while (item := await out.get()) is not None:
                 yield ev(item)
             info = await llm_task; await worker
+            await session.close()   # the sentence socket that was warmed but never needed
             reply = repair_slots(tidy(plain(info["content"]), voice=True), info["tools"])
             s.add(Message(conversation_id=conv.id, role="persona", text=reply, meta=json.dumps({"tools": info["tools"], "provider": info["provider"], "sources": info["sources"], "latency": lat})))
             s.commit()

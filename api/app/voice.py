@@ -69,21 +69,50 @@ async def sarvam_tts(text: str, language="hi-IN", voice_id: str = ""):
         r = await retry(lambda: c.post(f"{config.SARVAM_BASE}/text-to-speech", headers=_sh(), json=body))
         return base64.b64decode(r.json()["audios"][0]), False
 
-async def sarvam_tts_stream(text: str, language="hi-IN", voice_id: str = ""):
-    """Bulbul over the WebSocket streaming API: config, then text, then flush, yielding raw
-    16-bit mono PCM at STREAM_RATE so the browser can play the first chunk immediately."""
-    import websockets
-    language = {"hinglish": "hi-IN"}.get(language, language) or "hi-IN"
-    url = f"{config.SARVAM_WS}?model={config.SARVAM_TTS_MODEL}&send_completion_event=true"
-    async with websockets.connect(url, additional_headers=_sh(), open_timeout=15, close_timeout=5) as ws:
-        await ws.send(json.dumps({"type": "config", "data": {
-            "language_code": language, "speaker": speaker_for(language),
+class TTSSession:
+    """One Bulbul stream, prepared before its text exists.
+
+    A sentence cannot be spoken until the model has written it, but the socket handshake and
+    the config message can happen while the model is still writing. preopen() starts that work;
+    stream() waits for it, sends the text and yields PCM. One session carries one sentence, so
+    the "final" event keeps its meaning: this sentence is done.
+    """
+
+    def __init__(self, language="hi-IN", voice_id=""):
+        self.language = {"hinglish": "hi-IN"}.get(language, language) or "hi-IN"
+        self.voice_id = voice_id
+        self._ws = None
+        self._task = None
+
+    def preopen(self):
+        if self._task is None:
+            self._task = asyncio.create_task(self._connect())
+        return self._task
+
+    async def _connect(self):
+        if provider() != "sarvam" or not config.SARVAM_API_KEY: return
+        import websockets
+        url = f"{config.SARVAM_WS}?model={config.SARVAM_TTS_MODEL}&send_completion_event=true"
+        self._ws = await websockets.connect(url, additional_headers=_sh(), open_timeout=15, close_timeout=5)
+        await self._ws.send(json.dumps({"type": "config", "data": {
+            "language_code": self.language, "speaker": speaker_for(self.language),
             "speech_sample_rate": config.SARVAM_TTS_SAMPLE_RATE,
-            "output_audio_codec": "linear16", "min_buffer_size": 30}}))
-        await ws.send(json.dumps({"type": "text", "data": {"text": text}}))
-        await ws.send(json.dumps({"type": "flush"}))
+            "output_audio_codec": "linear16", "min_buffer_size": config.SARVAM_TTS_MIN_BUFFER}}))
+
+    async def stream(self, text: str):
+        if self._task is not None:
+            try: await self._task
+            except Exception as e:
+                log.warning("preopened speech socket failed (%s); opening one now", type(e).__name__)
+                self._ws = None
+        if self._ws is None:
+            # No Sarvam socket (other provider or mock): use the ordinary path for this text.
+            async for chunk in tts_stream(text, self.language, self.voice_id): yield chunk
+            return
+        await self._ws.send(json.dumps({"type": "text", "data": {"text": text}}))
+        await self._ws.send(json.dumps({"type": "flush"}))
         while True:
-            raw = await asyncio.wait_for(ws.recv(), timeout=30)
+            raw = await asyncio.wait_for(self._ws.recv(), timeout=30)
             msg = json.loads(raw)
             if msg.get("type") == "audio":
                 audio = (msg.get("data") or {}).get("audio")
@@ -95,6 +124,30 @@ async def sarvam_tts_stream(text: str, language="hi-IN", voice_id: str = ""):
                 if (msg.get("data") or {}).get("event_type") == "final": return
             elif msg.get("type") == "error":
                 raise RuntimeError(json.dumps(msg.get("data"))[:200])
+
+    async def close(self):
+        task, self._task = self._task, None
+        ws, self._ws = self._ws, None
+        if ws is not None:
+            try: await ws.close()
+            except Exception: pass
+        elif task is not None and not task.done():
+            task.cancel()   # a socket still connecting is not left open behind us
+
+
+def tts_session(language="hi-IN", speaker_embedding=""):
+    """A speech socket for one sentence, with its handshake already under way."""
+    return TTSSession(language, _voice_id(speaker_embedding))
+
+
+async def sarvam_tts_stream(text: str, language="hi-IN", voice_id: str = ""):
+    """Bulbul over the WebSocket streaming API: config, then text, then flush, yielding raw
+    16-bit mono PCM at STREAM_RATE so the browser can play the first chunk immediately."""
+    session = TTSSession(language, voice_id)
+    try:
+        async for chunk in session.stream(text): yield chunk
+    finally:
+        await session.close()
 
 async def sarvam_clone_voice(audio: bytes, filename="sample.wav", name="standin-voice"):
     """Instant voice cloning (beta). Returns a JSON blob holding a voice_id; raises so the caller
@@ -180,7 +233,10 @@ async def speak(text, language, embedding=""):
     mock tone (client then uses browser speech) instead of failing the turn."""
     t0 = time.perf_counter(); segs = sentences(text)
     try:
-        sem = asyncio.Semaphore(1)  # Gnani rate-limits bursts (429), so segments go one at a time
+        # Gnani rate-limits bursts (429), so its segments go one at a time. Sarvam's batch
+        # endpoint takes them together: the reply is whole in about the time of its longest
+        # sentence instead of the sum of all of them.
+        sem = asyncio.Semaphore(4 if provider() == "sarvam" else 1)
         async def one(s):
             async with sem: return await tts(s, language, embedding)
         res = await asyncio.gather(*(one(s) for s in segs))

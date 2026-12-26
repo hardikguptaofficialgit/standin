@@ -63,6 +63,9 @@ SARVAM_STT_MODE = os.getenv("SARVAM_STT_MODE", "codemix")
 SARVAM_TTS_MODEL = os.getenv("SARVAM_TTS_MODEL", "bulbul:v4-flash")
 SARVAM_DEFAULT_SPEAKER = os.getenv("SARVAM_DEFAULT_SPEAKER", "kavya_hi_conversational")
 SARVAM_TTS_SAMPLE_RATE = int(os.getenv("SARVAM_TTS_SAMPLE_RATE", "24000"))
+# Characters Bulbul buffers before it starts sending audio. The default 30 waits for a longer
+# run of text; 10 starts the first chunk sooner, which is the number a caller actually feels.
+SARVAM_TTS_MIN_BUFFER = int(os.getenv("SARVAM_TTS_MIN_BUFFER", "10"))
 SARVAM_CHAT_MODEL = os.getenv("SARVAM_CHAT_MODEL", "sarvam-105b")
 SARVAM_VOICE_MODEL = os.getenv("SARVAM_VOICE_MODEL", "sarvam-105b-conversations")
 # A 105B MoE needs more headroom than the Groq/NVIDIA providers this chain was tuned for.
