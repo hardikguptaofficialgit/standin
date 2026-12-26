@@ -641,7 +641,8 @@ def ask_question(handle: str, b: QuestionIn, request: Request, background: Backg
         # TEMPORARY: synchronous while the Gmail send permission is being verified, so the outcome
         # can be read from the response. Back to a background task once it is known to work.
         result = notify.question_arrived(p.owner_id, p.name, text)
-        response.headers["X-Notify"] = f"{result.get('reason', '')}:{result.get('status', '')}"
+        _detail = " ".join(str(result.get("detail", ""))[:220].split())
+        response.headers["X-Notify"] = f"{result.get('reason', '')}:{result.get('status', '')}:{_detail}"
     return {"id": q.id, "status": q.status, "asked_count": q.asked_count,
             "created_at": q.created_at.isoformat() + "Z", "duplicate": False}
 
