@@ -1437,8 +1437,17 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
                             if "first_audio_ms" not in lat: lat["first_audio_ms"] = ms()
                             await out.put({"type": "audio", "seq": seq, "pcm": base64.b64encode(pcm).decode(), "mock": mock}); seq += 1
                     except Exception as e:
-                        log.warning("stream TTS failed: %s", e); fallback.append(f"tts:{type(e).__name__}")
-                        await out.put({"type": "speak_fallback", "text": sent})  # client speaks it with the browser voice
+                        log.warning("stream TTS failed: %s", e)
+                        # A socket that failed before it spoke is worth one plain retry: the
+                        # sentence must be heard, and the fallback voice is the last resort.
+                        try:
+                            async for pcm in voice.tts_stream(sent, conv.language, emb):
+                                got.append(pcm)
+                                if "first_audio_ms" not in lat: lat["first_audio_ms"] = ms()
+                                await out.put({"type": "audio", "seq": seq, "pcm": base64.b64encode(pcm).decode(), "mock": mock}); seq += 1
+                        except Exception as e2:
+                            log.warning("retry TTS failed: %s", e2); fallback.append(f"tts:{type(e).__name__}")
+                            await out.put({"type": "speak_fallback", "text": sent})  # client speaks it with the browser voice
                     else:
                         if key and not mock: FILLER_CACHE[key] = got
                     finally:
