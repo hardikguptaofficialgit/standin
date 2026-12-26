@@ -35,9 +35,9 @@ Any Node host works; `web/vercel.json` is there for Vercel, with the root direct
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Where the browser finds the API. |
 | `NEXT_PUBLIC_WS_URL` | Optional; defaults to the API URL with `ws`. |
-| `NEXT_PUBLIC_PUBLIC_ORIGIN` | The address a visitor should see for a persona link, such as `https://standin.ai`. Without it the page uses the browser's own origin when it is not localhost, and falls back to `https://standin.ai`. |
+| `NEXT_PUBLIC_PUBLIC_ORIGIN` | The address a visitor should see for a persona link, such as `https://standin.takealookatmy.cv`. Without it the page uses the browser's own origin when it is not localhost, and falls back to the browser origin. |
 
-`web/.env.production` in this repository sets `NEXT_PUBLIC_PUBLIC_ORIGIN=https://standin.ai`. Change
+`web/.env.production` in this repository sets `NEXT_PUBLIC_PUBLIC_ORIGIN` to the deployed origin. Change
 it to the domain you actually serve from; it is a public address, never a secret.
 
 ## Order

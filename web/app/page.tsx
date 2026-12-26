@@ -58,7 +58,7 @@ function ClaimBar({ id = "claim" }: { id?: string }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); go(); }} className="flex w-full max-w-[26rem] items-stretch border border-ink">
       <label htmlFor={id} className="flex min-w-0 flex-1 items-center gap-0.5 pl-3">
-        <span className="shrink-0 font-mono text-[12.5px] text-ink-mute">standin.ai/</span>
+        <span className="shrink-0 font-mono text-[12.5px] text-ink-mute">/p/</span>
         <input id={id} name="handle" autoComplete="username" value={h} onChange={(e) => setH(e.target.value)} placeholder="yourname"
           className="min-w-0 flex-1 bg-transparent py-2.5 text-[14px] font-medium text-ink outline-none placeholder:text-ink-mute/60" />
       </label>

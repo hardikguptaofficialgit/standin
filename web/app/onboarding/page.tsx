@@ -395,7 +395,7 @@ function HandleStep({ d, set, avail, availState, errs }: any) {
       <Head k="Your link" t="Claim your handle" d="This is the link people will use to talk to your StandIn. Keep it short and easy to say." />
       <Label t="Handle" err={errs.handle}>
         <div className={clsx("clay-pressed flex items-center px-4", errs.handle && "border border-peach-deep/50")}>
-          <span className="text-ink-mute">standin.ai/</span>
+          <span className="text-ink-mute">/p/</span>
           <input autoFocus disabled={!!d.id} aria-invalid={!!errs.handle} value={d.handle} onChange={(e) => set({ handle: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
             placeholder="yourname" className="min-w-0 flex-1 bg-transparent py-2 text-[14px] font-medium outline-none placeholder:text-ink-mute/70" />
           {d.id ? <span className="text-xs text-ink-mute">locked</span> : availState === "checking" ? <span className="flex items-center gap-1 text-xs text-ink-mute"><Loader2 size={13} className="animate-spin" />Checking</span> : avail === true ? <span className="flex items-center gap-1 text-xs text-mint-deep"><Check size={13} />Available</span> : avail === false ? <span className="flex items-center gap-1 text-xs text-peach-deep"><X size={13} />Taken</span> : availState === "error" ? <span className="text-xs text-peach-deep">Try again</span> : null}

@@ -773,7 +773,7 @@ export default function PublicPersona() {
           <span className="flex items-center gap-1.5">
             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(share); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* clipboard can be blocked */ } }}
               className="mr-2 hidden items-center gap-1 rounded-full border border-rule/70 bg-white/70 px-2.5 py-1 font-mono text-[11.5px] text-ink-soft transition hover:bg-white hover:text-ink sm:flex">
-              standin.ai/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
+              /p/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
             </button>
             {[["linkedin", "LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url="], ["x", "X", "https://x.com/intent/post?url="], ["whatsapp", "WhatsApp", "https://wa.me/?text="]].map(([k, n, u]) => (
               <a key={k} aria-label={`Share on ${n}`} target="_blank" rel="noreferrer" href={u + encodeURIComponent(share)} className="hairline grid h-7 w-7 place-items-center rounded-full bg-white/80 hover:bg-white"><Image src={`/brands/${k}.svg`} alt="" width={13} height={13} /></a>
@@ -935,7 +935,7 @@ function calendarFile({ start, minutes, name, email, topic }: { start: string; m
   const from = slotInstant(start);
   const to = new Date(from.getTime() + minutes * 60000);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//StandIn//booking//EN", "BEGIN:VEVENT",
-    `UID:${icsStamp(from)}-${Math.random().toString(36).slice(2, 8)}@standin.ai`,
+    `UID:${icsStamp(from)}-${Math.random().toString(36).slice(2, 8)}@standin.invalid`,
     `DTSTAMP:${icsStamp(new Date())}`, `DTSTART:${icsStamp(from)}`, `DTEND:${icsStamp(to)}`,
     `SUMMARY:${topic || `Call with ${name}`}`.replace(/\n/g, " "),
     `DESCRIPTION:Booked through ${name}'s StandIn.`.replace(/\n/g, " "),
