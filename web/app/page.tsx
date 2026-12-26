@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo, Nav, W } from "@/components/ui";
+import CallPath from "@/components/CallPath";
 import { token } from "@/lib/api";
 
 /* The landing page is set like a page, not like a product template: one serif headline,
@@ -128,6 +130,21 @@ export default function Landing() {
         <div className="lg:pt-14"><Turn /></div>
       </section>
 
+      <section className={`${W} grid gap-10 border-t border-rule py-14 lg:grid-cols-[1fr_0.62fr] lg:items-start`}>
+        <div>
+          <h2 className="display text-[26px] sm:text-[32px]">The page a visitor gets</h2>
+          <p className="mt-3 max-w-[52ch] text-[14.5px] leading-relaxed text-ink-soft">
+            Your name, what you do, the languages you answer in, your bio, and a plain account of what it knows.
+            Then one box to talk or type in, and a booking button. Nothing to install, and no account for the visitor.
+          </p>
+          <Link href="/p/strykerin" className="mt-5 inline-block text-[13px] text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink">Open /p/strykerin &rarr;</Link>
+        </div>
+        <figure className="w-full max-w-[330px] justify-self-start border border-rule bg-white lg:justify-self-end">
+          <Image src="/images/persona-top-390.png" alt="The top of Hardik's StandIn page at phone width: name, headline, languages and bio." width={390} height={318} className="block w-full" />
+          <figcaption className="border-t border-rule px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-mute">/p/strykerin &middot; 390 px</figcaption>
+        </figure>
+      </section>
+
       <section id="how" className={`${W} scroll-mt-16 border-t border-ink py-14`}>
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2 className="display text-[26px] sm:text-[32px]">What happens when someone opens your link</h2>
@@ -142,6 +159,19 @@ export default function Landing() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section id="path" className={`${W} scroll-mt-16 border-t border-rule py-14`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="display text-[26px] sm:text-[32px]">The 1.5 seconds</h2>
+          <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">Measured, not estimated</p>
+        </div>
+        <p className="mt-3 max-w-[58ch] text-[14.5px] leading-relaxed text-ink-soft">
+          Every sentence used to wait for its own connection before it could be spoken. The socket now opens while
+          the model is still writing that sentence, so the first sound lands about half a second earlier and the
+          rest of the answer arrives behind it.
+        </p>
+        <div className="mt-8"><CallPath /></div>
       </section>
 
       <section id="features" className={`${W} scroll-mt-16 border-t border-rule py-14`}>
