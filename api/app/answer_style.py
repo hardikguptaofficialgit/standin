@@ -88,9 +88,22 @@ def _one_offer(text: str) -> str:
     return " ".join(kept) if kept else text
 
 
+REFUSAL = "i do not know that yet"
+
+def drop_stray_refusal(text: str) -> str:
+    """A reply that answers and then denies it is worse than either. The refusal sentence is
+    dropped when it sits beside real content; it survives only when it is the whole reply, which
+    is the case the visitor's page is built to handle."""
+    if not text: return text
+    parts = [p for p in re.split(r"(?<=[.!?\u0964])\s+", text.strip()) if p.strip()]
+    if len(parts) < 2: return text
+    kept = [p for p in parts if REFUSAL not in p.lower()]
+    return " ".join(kept).strip() if kept else text
+
+
 def tidy(reply: str, voice: bool = False) -> str:
     original = (reply or "").strip()
-    text = _strip_markdown(reply or "").strip()
+    text = drop_stray_refusal(_strip_markdown(reply or "").strip())
     if not text:
         return ""
     # Models stack them ("Great question, of course, ..."), so strip repeatedly. Only strip when

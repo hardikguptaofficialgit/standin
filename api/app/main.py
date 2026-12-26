@@ -699,7 +699,13 @@ def is_unanswered(reply: str, tools=None) -> bool:
     if any(t.get("name") in ("book_meeting", "check_availability", "capture_lead") for t in (tools or [])):
         return False
     low = (reply or "").lower()
-    return any(marker in low for marker in UNANSWERED_MARKERS)
+    if not any(marker in low for marker in UNANSWERED_MARKERS): return False
+    # A reply that answered and then hedged is not a gap, and a stray hedge is dropped before this
+    # runs. Only a reply that is essentially the refusal counts as unanswered.
+    rest = low
+    for marker in UNANSWERED_MARKERS: rest = rest.replace(marker, " ")
+    rest = re.sub(r"[^0-9a-z\u0900-\u0dff]+", " ", rest).strip()
+    return len(rest) < 40
 
 def sources_with_use(ctx, answer: str, limit: int = 2):
     """Which retrieved chunks the answer actually leaned on.
