@@ -482,7 +482,11 @@ async def preview_voice(pid: str, o=Depends(current_owner), s=Depends(db)):
 def public_persona(handle: str, s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p: raise HTTPException(404, "not found")
-    return p.to_dict(public=True)
+    # The limits the call actually enforces, from the same config the enforcement reads, so the
+    # page can print them and cannot drift from them.
+    return {**p.to_dict(public=True),
+            "call_max_minutes": config.CALL_MAX_MINUTES,
+            "call_silence_seconds": config.CALL_SILENCE_SECONDS}
 
 @app.get("/api/p/{handle}/avatar")
 def public_avatar(handle: str, s=Depends(db)):
@@ -692,6 +696,23 @@ def is_unanswered(reply: str, tools=None) -> bool:
         return False
     low = (reply or "").lower()
     return any(marker in low for marker in UNANSWERED_MARKERS)
+
+def sources_with_use(ctx, answer: str, limit: int = 2):
+    """Which retrieved chunks the answer actually leaned on.
+
+    Retrieval fetches more than an answer uses, so a source list built from the fetch credits
+    sources the reply never touched. A chunk counts as used only when the answer's own distinctive
+    words appear in it; at most `limit` are marked, and the rest are reported as fetched but unused.
+    Only ids and a boolean leave the server: the chunks are document text and the page is public.
+    """
+    words = lambda t: {w for w in re.findall(r"[A-Za-z][A-Za-z-]{4,}", (t or "").lower())}
+    asked = words(answer)
+    scored = []
+    for score, chunk in ctx:
+        overlap = len(asked & words(getattr(chunk, "text", "")))
+        if overlap >= 2: scored.append((overlap, chunk.id))
+    used = {cid for _, cid in sorted(scored, reverse=True)[:limit]}
+    return [{"id": c.source, "used": c.id in used} for _, c in ctx]
 
 def voice_rules():
     """Rules the spoken path needs and the typed path does not.
@@ -1302,7 +1323,7 @@ async def agent_stream(s, p, conv, text, voice_mode=True):
             else: final = val
         calls = final["tool_calls"]
         if not calls:
-            yield "done", {"content": final["content"], "tools": tools_used, "provider": final["provider"], "sources": [c.source for _, c in ctx]}; return
+            yield "done", {"content": final["content"], "tools": tools_used, "provider": final["provider"], "sources": sources_with_use(ctx, final["content"])}; return
         msgs.append({"role": "assistant", "content": final["content"] or None, "tool_calls": calls})
         for c in calls:
             try: args = json.loads(c["function"].get("arguments") or "{}")

@@ -609,6 +609,12 @@ export default function PublicPersona() {
                 <span key={k} className="hairline rounded-full bg-white/70 px-2 py-0.5 text-ink-soft">{k} <span className="font-medium text-ink tnum">{((v || 0) / 1000).toFixed(1)}s</span></span>))}</div>}
               {err && <p className="mt-2 text-center text-[12.5px] text-peach-deep">{err}</p>}
             </div>
+
+            {/* The limits are the server's, enforced by its watchdog, so the page states them as facts in
+                the one place they apply - before a visitor starts talking, not after a call stops. */}
+            <div className="w-full max-w-[430px] border-t border-rule/70 pt-2.5 text-center text-[11.5px] leading-relaxed text-ink-mute">
+              A call ends after 10 minutes, or after 45 seconds with no sound. You are talking to an AI, not to {first}.
+            </div>
           </div>
 
           {latestVoiceSlots.length > 0 && !bookingDraft && !bookingComplete && <div className="mt-3 w-full"><SlotPicker slots={latestVoiceSlots} onConfirm={chooseSlot} disabled={busy} /></div>}
