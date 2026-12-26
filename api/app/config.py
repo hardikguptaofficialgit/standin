@@ -120,6 +120,8 @@ def modes():
         "db": DATABASE_URL.split(":")[0],
     }
 ALLOW_DEV_LOGIN = os.getenv("ALLOW_DEV_LOGIN", "1") == "1"   # set 0 in production once Google sign-in is live
+# Only these addresses may create an owner or sign in. Empty = no restriction (local dev).
+ALLOWED_EMAILS = [x.strip().lower() for x in os.getenv("ALLOWED_EMAILS", "").split(",") if x.strip()]
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "30"))  # public chat/voice turns per IP per minute
 # A question a visitor types is unauthenticated and writes a row, so it is metered twice: per
 # visitor per persona, and in total per persona, so one visitor cannot fill another's list.

@@ -109,6 +109,7 @@ def health_db():
 @app.post("/api/auth/dev")
 def dev_login(b: DevLogin, s=Depends(db)):
     if not config.ALLOW_DEV_LOGIN: raise HTTPException(403, "dev sign-in disabled")
+    if config.ALLOWED_EMAILS and b.email.strip().lower() not in config.ALLOWED_EMAILS: raise HTTPException(403, "this account is not allowed")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", b.email.strip()): raise HTTPException(422, "valid email required")
     o = s.scalar(select(Owner).where(Owner.email == b.email.lower()))
     if not o:
@@ -194,6 +195,9 @@ def google_callback(code: str = "", state: str = "", error: str = "", oauth_cook
     log.info("google_oauth_stage=userinfo_success email_present=%s", bool(info.get("email")))
     email = (info.get("email") or "").lower()
     if not email or not info.get("email_verified", True): return fail("Google account has no verified email.")
+    if config.ALLOWED_EMAILS and email not in config.ALLOWED_EMAILS:
+        log.warning("google_oauth_stage=email_not_allowed")
+        return fail("This Google account is not allowed to sign in to this StandIn.")
     o = s.scalar(select(Owner).where(Owner.email == email))
     if not o: o = Owner(email=email, name=info.get("name", "") or email.split("@")[0]); s.add(o); s.flush()
     old = json.loads(o.google_tokens or "{}") if o.google_tokens else {}
