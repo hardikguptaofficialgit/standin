@@ -751,7 +751,7 @@ export default function PublicPersona() {
       </>
     );
   return (
-    <main className="relative min-h-screen pb-10 lg:h-dvh lg:overflow-hidden lg:pb-0">
+    <main className="relative min-h-screen pb-24 lg:h-dvh lg:overflow-hidden lg:pb-0">
       <Backdrop />
       <div className="sticky top-0 z-30 border-b border-rule bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-[min(1040px,calc(100%-2rem))] items-center justify-between">
