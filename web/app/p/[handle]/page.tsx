@@ -46,6 +46,20 @@ const sourceLine = (sources?: { id?: string; used?: boolean }[]) => {
   return labels.length === 1 ? `From ${labels[0]}` : `From ${labels[0]} and ${labels[1]}`;
 };
 const LANG: Record<string, string> = { hinglish: "Hinglish", "hi-IN": "Hindi", "ta-IN": "Tamil", "en-IN": "English", "te-IN": "Telugu", "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi" };
+// A URL that is only a domain - https://github.com/ - sends a visitor to a homepage, not to the
+// person. Those render as plain text: the label still tells the truth about what exists, and nothing
+// on the page invites a click that lands nowhere useful.
+const isAddressable = (url?: string) => {
+  if (!url || !url.trim()) return false;
+  const raw = url.trim();
+  const parse = (value: string) => { try { return new URL(value); } catch { return null; } };
+  // A stored link without a scheme is still a link; parse it as https so "github.com/hardik" is not
+  // mistaken for a bare domain.
+  const parsed = parse(raw) || parse(`https://${raw}`);
+  if (!parsed) return false;
+  const path = parsed.pathname.replace(/^\/+|\/+$/g, "");
+  return path.length > 0 || parsed.search.length > 1 || parsed.hash.length > 1;
+};
 const linkLabel = (link: { label?: string; url: string }) => {
   if (link.label?.trim()) return link.label.trim();
   try { return new URL(link.url).hostname.replace(/^www\./, ""); } catch { return link.url || "Website"; }
@@ -789,10 +803,15 @@ export default function PublicPersona() {
             {p.rates && <div className="clay-pressed mt-3 px-3 py-2.5 text-[13px]"><div className="eyebrow mb-0.5">Rates</div>{p.rates}</div>}
           </div>
           {p.links.length > 0 && <div className="divide-y divide-rule/60">
-            {p.links.map((l) => (
+            {p.links.map((l) => isAddressable(l.url) ? (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="group flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-[13px] text-ink transition-colors hover:bg-white/60">
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{linkLabel(l)}</span><ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
-              </a>))}
+              </a>
+            ) : (
+              <div key={l.url || linkLabel(l)} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
+                <span className="min-w-0 flex-1 truncate font-medium text-ink-soft">{linkLabel(l)}</span>
+              </div>
+            ))}
           </div>}
           <div className="p-4">
             <div className="eyebrow mb-2">What Saya knows</div>
