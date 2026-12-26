@@ -541,10 +541,10 @@ export default function PublicPersona() {
               <div className="w-full max-w-[430px]">
                 <div className="text-center text-[11px] font-medium uppercase tracking-[0.12em] text-ink-mute">Say one of these to start</div>
                 <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                  {askable.slice(0, 2).map((question) => (
-                    <button key={question} type="button" onClick={() => { if (!callActive.current) beginCall(); send(question); }}
+                  {topicCards.slice(0, 2).map((topic) => (
+                    <button key={topic.text} type="button" onClick={() => { if (!callActive.current) beginCall(); send(topic.text); }}
                       className="rounded-full border border-rule bg-white/80 px-3 py-1.5 text-[12.5px] text-ink-soft transition hover:bg-white hover:text-ink">
-                      “{question}”
+                      “{topic.text}”
                     </button>
                   ))}
                 </div>
@@ -598,9 +598,9 @@ export default function PublicPersona() {
               {/* Topics, not pills: four real subjects a visitor can open, ordered by how often they
                   were actually asked when the server says so. */}
               <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {topicCards.map((topic) => (
+                {topicCards.map((topic, index) => (
                   <button key={topic.text} onClick={() => send(topic.text)}
-                    className="group flex min-h-[70px] flex-col justify-between gap-2 rounded-2xl border border-rule/70 bg-white/70 px-3.5 py-3 text-left transition-colors hover:border-rule hover:bg-white">
+                    className={`group flex min-h-[70px] flex-col justify-between gap-2 rounded-2xl border border-rule/70 bg-white/70 px-3.5 py-3 text-left transition-colors hover:border-rule hover:bg-white ${topicCards.length % 2 === 1 && index === topicCards.length - 1 ? "sm:col-span-2" : ""}`}>
                     <span className="text-[13px] leading-snug text-ink">{topic.text}</span>
                     <span className="flex items-center justify-between gap-2 text-[11px] text-ink-mute">
                       <span>{(topic.asked_count || 0) > 1 ? `asked ${topic.asked_count} times` : ""}</span>
