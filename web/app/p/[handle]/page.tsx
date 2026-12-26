@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
@@ -700,7 +701,10 @@ export default function PublicPersona() {
                   {m.role === "owner" && <div className="mb-0.5 text-[11px] font-medium text-peach-deep">{p.name} (live)</div>}
                   <div className={m.role === "visitor" ? "rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-[13.5px] leading-relaxed text-canvas" : "hairline whitespace-pre-wrap rounded-2xl rounded-bl-md px-3.5 py-2 text-[13.5px] leading-relaxed"} style={m.role === "visitor" ? {} : { background: m.role === "owner" ? "#f8dacb" : "#fbfbfd" }}>{m.text}</div>
                   {m.role === "persona" && sourceLine(m.sources) && <div className="mt-1.5 text-[11.5px] text-ink-mute">{sourceLine(m.sources)}</div>}
-                  {m.role === "persona" && (m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.booked) && <div className="mt-1.5 text-[11.5px] text-ink-mute">{(m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.on_calendar) ? `On ${first}\u2019s calendar` : `Saved in ${first}\u2019s StandIn`}</div>}
+                  {m.role === "persona" && (m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.booked) && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-ink-mute">
+                    <span>{(m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.on_calendar) ? `On ${first}\u2019s calendar` : `Saved in ${first}\u2019s StandIn`}</span>
+                    {(() => { const tok = (m.tools || []).find((t: any) => t.name === "book_meeting" && t.result?.cancel_token)?.result?.cancel_token; return tok ? <Link href={`/b/${tok}`} className="underline decoration-rule underline-offset-2 hover:text-ink">Manage booking</Link> : null; })()}
+                  </div>}
                   {m.tools && m.tools.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{m.tools.map((t, j) => { const [l, I, tone] = TOOL_LABEL[t.name] || [t.name, Search, "white"]; return <Pill key={j} tone={tone}><I size={11} />{l}</Pill>; })}</div>}
                   {i === latestAvailabilityIndex && !bookingDraft && !bookingComplete && (m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : []).length > 0 && <SlotPicker slots={(m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : [])} onConfirm={chooseSlot} disabled={busy} />}
                 </div>
@@ -951,14 +955,14 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
   const [day, setDay] = useState("");
   const [pick, setPick] = useState("");
   const [f, setF] = useState({ name: "", email: "", topic: "" });
-  const [state, setState] = useState<{ busy?: boolean; err?: string; done?: string; onCalendar?: boolean }>({});
+  const [state, setState] = useState<{ busy?: boolean; err?: string; done?: string; onCalendar?: boolean; token?: string }>({});
   const load = () => { setLoading(true); return api(`/api/p/${handle}/slots?days=14`).then((d) => { setData(d); setDay(d.slots[0]?.start.slice(0, 10) || ""); try { sessionStorage.setItem(cacheKey, JSON.stringify(d)); } catch {} }).catch(() => { if (!data) setData({ minutes: 30, slots: [] }); }).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, [handle]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = Array.from(new Set((data?.slots || []).map((s) => s.start.slice(0, 10))));
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T12:00:00").toLocaleDateString("en-IN", o);
   async function book(e: React.FormEvent) {
     e.preventDefault(); setState({ busy: true });
-    try { const r = await api(`/api/p/${handle}/book`, { method: "POST", body: JSON.stringify({ start: pick, ...f, conversation_id: conversationId }) }); setState({ done: r.label, onCalendar: r.on_calendar !== false }); }
+    try { const r = await api(`/api/p/${handle}/book`, { method: "POST", body: JSON.stringify({ start: pick, ...f, conversation_id: conversationId }) }); setState({ done: r.label, onCalendar: r.on_calendar !== false, token: r.cancel_token }); }
     catch (x: any) { setState({ err: String(x?.message || "Could not book.") }); load(); setPick(""); }
   }
   if (!data) return <div className="grid flex-1 place-items-center"><div className="text-center"><div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-rule border-t-ink" /><p className="mt-2 text-[12px] text-ink-mute">Checking available times…</p></div></div>;
@@ -987,8 +991,11 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
           <a download="standin-call.ics" href={from ? URL.createObjectURL(calendarFile({ start: pick, minutes: data.minutes, name: f.name || "Guest", email: f.email, topic: f.topic })) : undefined}
             className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><CalendarCheck size={13} />Add to calendar</a>
           <button type="button" onClick={() => setState({})} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium">Book another time</button>
+          {state.token && <Link href={`/b/${state.token}`} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium">Manage this booking</Link>}
         </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">If that time stops working, ask {first}&rsquo;s StandIn in the chat and it will find another one. Keep the calendar file and you always have the details.</p>
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">{state.token
+          ? "The link above moves or cancels this booking. Keep the calendar file and you always have the details."
+          : `If that time stops working, ask ${first}\u2019s StandIn in the chat and it will find another one.`}</p>
       </div>
     </div>);
   }

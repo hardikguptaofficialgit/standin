@@ -1,6 +1,6 @@
 """Calendar: slots follow the persona's availability rules (days, IST hours, length, buffer, notice),
 minus busy time from existing bookings and, when connected, Google Calendar free/busy."""
-import datetime as dt, json, httpx
+import datetime as dt, json, urllib.parse, httpx
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 DEFAULT_RULES = {"days": [0, 1, 2, 3, 4], "start": "10:00", "end": "18:00", "duration": 30, "buffer": 15, "notice": 12, "max_days": 60, "blocked_dates": [], "date_overrides": {}}
@@ -121,6 +121,8 @@ class MockCalendar:
     connected = False
     def busy(self, t0, t1): return []
     def book(self, start, minutes, summary, attendee): return "mock-" + start.replace(":", "")
+    def cancel(self, event_id): return True
+    def move(self, event_id, start, minutes): return True
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 
@@ -170,6 +172,23 @@ class GoogleCalendar(MockCalendar):
         r.raise_for_status(); d = r.json()
         self.meet_link = d.get("hangoutLink", "")
         return d["id"]
+    def cancel(self, event_id):
+        """Delete the event this booking created. A 404/410 means it is already gone, which is the
+        state we wanted, so it counts as success."""
+        if not event_id or str(event_id).startswith("mock-"): return True
+        r = httpx.delete(f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{urllib.parse.quote(event_id)}?sendUpdates=all",
+                         headers=self._h(), timeout=15)
+        if r.status_code in (404, 410): return True
+        r.raise_for_status(); return True
+    def move(self, event_id, start, minutes):
+        """Move an existing event to a new time, keeping its attendees and Meet link."""
+        if not event_id or str(event_id).startswith("mock-"): return True
+        st = dt.datetime.fromisoformat(start).replace(tzinfo=IST)
+        body = {"start": {"dateTime": st.isoformat(), "timeZone": "Asia/Kolkata"},
+                "end": {"dateTime": (st + dt.timedelta(minutes=minutes)).isoformat(), "timeZone": "Asia/Kolkata"}}
+        r = httpx.patch(f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{urllib.parse.quote(event_id)}?sendUpdates=all",
+                        headers=self._h(), json=body, timeout=15)
+        r.raise_for_status(); return True
 
 def for_owner(owner, session=None):
     if owner and owner.google_tokens:

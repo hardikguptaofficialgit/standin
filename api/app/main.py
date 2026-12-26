@@ -3,6 +3,7 @@ import hashlib
 import hashlib
 import hmac
 import re
+import secrets
 import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid
 from collections import defaultdict
 import httpx
@@ -644,7 +645,7 @@ def public_slots(handle: str, days: int = 14, s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p or not p.published: raise HTTPException(404, "not found")
     owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s); rules = calendar_svc.rules_of(p)
-    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
+    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id, Booking.status != "cancelled")))
     try: days = max(1, min(int(days), 370))
     except (TypeError, ValueError): days = 14
     slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, days), days=days, limit=500, per_day=8)
@@ -662,10 +663,10 @@ def public_book(handle: str, b: DirectBook, s=Depends(db)):
     name, email = (b.name.strip() or known["name"])[:60], (b.email.strip() or known["email"])[:120]
     if not name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email): raise HTTPException(422, "Add your name and a valid email.")
     owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s); rules = calendar_svc.rules_of(p); dur = int(rules["duration"])
-    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
+    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id, Booking.status != "cancelled")))
     start = b.start[:16] if isinstance(b.start, str) else ""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", start): raise HTTPException(422, "Choose a valid time slot.")
-    if s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start)):
+    if s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start, Booking.status != "cancelled")):
         raise HTTPException(409, "That time was just taken. Pick another.")
     if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, bookings, 30), start): raise HTTPException(409, "That time was just taken. Pick another.")
     topic = b.topic.strip()[:120]
@@ -673,15 +674,109 @@ def public_book(handle: str, b: DirectBook, s=Depends(db)):
     except Exception:
         raise HTTPException(502, "The calendar could not confirm this booking. Please try again.")
     st = dt.datetime.fromisoformat(start)
-    s.add(Booking(persona_id=p.id, conversation_id=b.conversation_id or "direct", guest_name=name, guest_email=email, start=start,
-                  end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=topic, calendar_event_id=ev))
+    booking = Booking(persona_id=p.id, conversation_id=b.conversation_id or "direct", guest_name=name, guest_email=email, start=start,
+                      end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=topic, calendar_event_id=ev,
+                      cancel_token=secrets.token_urlsafe(18))
+    s.add(booking)
     s.add(Lead(persona_id=p.id, conversation_id=b.conversation_id or "direct", name=name, contact=email, intent=topic or "Booked a meeting"))
     s.commit()
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
     # on a calendar that never saw it.
     return {"booked": True, "label": calendar_svc.label(st), "minutes": dur, "meet": getattr(cal, "meet_link", ""),
-            "on_calendar": not str(ev).startswith("mock-")}
+            "on_calendar": not str(ev).startswith("mock-"), "cancel_token": booking.cancel_token}
+
+# ---------------- a booking the visitor can manage ----------------
+# The token is the visitor's only credential. It is unguessable, it is not the booking id, and it
+# grants exactly three things: see this booking, cancel it, move it.
+
+def booking_minutes(b) -> int:
+    try: return max(1, int((dt.datetime.fromisoformat(b.end) - dt.datetime.fromisoformat(b.start)).total_seconds() // 60))
+    except (TypeError, ValueError): return 30
+
+def booking_public(b, p) -> dict:
+    try: label = calendar_svc.label(dt.datetime.fromisoformat(b.start))
+    except (TypeError, ValueError): label = b.start
+    return {"token": b.cancel_token, "start": b.start, "label": label, "minutes": booking_minutes(b),
+            "topic": b.topic, "status": b.status or "confirmed",
+            "owner": (p.name or "").split(" ")[0] if p else "", "handle": p.handle if p else "",
+            "on_calendar": not str(b.calendar_event_id or "").startswith("mock-")}
+
+def _booking_or_404(token: str, s) -> Booking:
+    b = s.scalar(select(Booking).where(Booking.cancel_token == token)) if token else None
+    if not b or not b.cancel_token: raise HTTPException(404, "This booking link is not valid.")
+    return b
+
+def _live_bookings(s, pid, exclude_id=""):
+    rows = list(s.scalars(select(Booking).where(Booking.persona_id == pid, Booking.status != "cancelled")))
+    return [x for x in rows if x.id != exclude_id]
+
+class RescheduleIn(BaseModel):
+    start: str
+
+@app.get("/api/bookings/{token}")
+def booking_get(token: str, s=Depends(db)):
+    b = _booking_or_404(token, s); p = s.get(Persona, b.persona_id)
+    out = booking_public(b, p)
+    if out["status"] == "confirmed" and p and p.published:
+        owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s); rules = calendar_svc.rules_of(p)
+        slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, _live_bookings(s, p.id, b.id), 14), days=14, limit=60, per_day=6)
+        # The booking's own time is not an alternative to itself, so it never appears in the list.
+        out["slots"] = [{"start": x["start"], "label": x["label"]} for x in slots if x["start"] != b.start]
+    return out
+
+@app.post("/api/bookings/{token}/cancel")
+def booking_cancel(token: str, s=Depends(db)):
+    b = _booking_or_404(token, s); p = s.get(Persona, b.persona_id)
+    if (b.status or "confirmed") == "cancelled": return booking_public(b, p) | {"already": True, "calendar_removed": True}
+    owner = s.get(Owner, p.owner_id) if p else None
+    cal = calendar_svc.for_owner(owner, s) if owner else calendar_svc.MockCalendar()
+    removed = True
+    try: cal.cancel(b.calendar_event_id)
+    except Exception as e:  # the calendar may be unreachable; the booking still has to be cancelled here
+        removed = False
+        if hasattr(cal, "mark"): cal.mark(calendar_svc.classify(e))
+        log.warning("calendar cancel failed: %s", type(e).__name__)
+    b.status = "cancelled"; b.cancelled_at = now(); s.commit()
+    return booking_public(b, p) | {"already": False, "calendar_removed": removed}
+
+@app.post("/api/bookings/{token}/reschedule")
+def booking_reschedule(token: str, body: RescheduleIn, s=Depends(db)):
+    b = _booking_or_404(token, s); p = s.get(Persona, b.persona_id)
+    if (b.status or "confirmed") == "cancelled": raise HTTPException(409, "This booking was cancelled.")
+    start = body.start[:16] if isinstance(body.start, str) else ""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", start): raise HTTPException(422, "Choose a valid time slot.")
+    if start == b.start: return booking_public(b, p) | {"moved_from": ""}
+    owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s); rules = calendar_svc.rules_of(p); dur = booking_minutes(b)
+    if s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start, Booking.status != "cancelled", Booking.id != b.id)):
+        raise HTTPException(409, "That time was just taken. Pick another.")
+    if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, _live_bookings(s, p.id, b.id), 30), start):
+        raise HTTPException(409, "That time is outside availability or already taken.")
+    old = b.start
+    try: cal.move(b.calendar_event_id, start, dur)
+    except Exception:
+        raise HTTPException(502, "The calendar could not move this booking. Please try again.")
+    st = dt.datetime.fromisoformat(start)
+    b.rescheduled_from = old; b.start = start; b.end = (st + dt.timedelta(minutes=dur)).isoformat()[:16]; s.commit()
+    try: moved_from = calendar_svc.label(dt.datetime.fromisoformat(old))
+    except (TypeError, ValueError): moved_from = old
+    return booking_public(b, p) | {"moved_from": moved_from}
+
+@app.post("/api/personas/{pid}/bookings/{bid}/cancel")
+def owner_booking_cancel(pid: str, bid: str, o=Depends(current_owner), s=Depends(db)):
+    p = owned(s, pid, o)
+    b = s.get(Booking, bid)
+    if not b or b.persona_id != pid: raise HTTPException(404, "booking not found")
+    if (b.status or "confirmed") == "cancelled": return row(b)
+    owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s)
+    removed = True
+    try: cal.cancel(b.calendar_event_id)
+    except Exception as e:
+        removed = False
+        if hasattr(cal, "mark"): cal.mark(calendar_svc.classify(e))
+        log.warning("calendar cancel failed (owner): %s", type(e).__name__)
+    b.status = "cancelled"; b.cancelled_at = now(); s.commit()
+    return row(b) | {"calendar_removed": removed}
 
 LANG_NAMES = {"hinglish": "Hinglish: Hindi and English mixed, written ONLY in Latin script (e.g. \"Haan, main free hoon, kal 10 baje call kar lete hain\"). Never Devanagari, never pure English",
               "hi-IN": "Hindi in Devanagari script", "ta-IN": "Tamil", "te-IN": "Telugu",
@@ -853,7 +948,7 @@ async def prefetch_slots(pid):
         if not p: return
         rules = calendar_svc.rules_of(p); owner = s.get(Owner, p.owner_id)
         cal = calendar_svc.for_owner(owner, s)
-        bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
+        bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id, Booking.status != "cancelled")))
         s.commit()
         slots = calendar_svc.generate(rules, calendar_svc.all_busy(cal, bookings, 7), days=7, limit=200, per_day=8)
         _SLOT_CACHE[pid] = (time.time(), slots)
@@ -865,7 +960,7 @@ async def prefetch_slots(pid):
 async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
     owner = s.get(Owner, p.owner_id); cal = calendar_svc.for_owner(owner, s)
     rules = calendar_svc.rules_of(p); dur = int(rules["duration"])
-    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id)))
+    bookings = list(s.scalars(select(Booking).where(Booking.persona_id == p.id, Booking.status != "cancelled")))
     # Do not hold a database connection while checking or writing to Google Calendar.
     s.commit()
     if name == "check_availability":
@@ -917,7 +1012,7 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         start = str(args.get("start") or "")[:16]
         if not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$", start):
             return {"booked": False, "booking_status": "needs_slot", "message": "Please select one of the available slots."}
-        duplicate = s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start))
+        duplicate = s.scalar(select(Booking).where(Booking.persona_id == p.id, Booking.start == start, Booking.status != "cancelled"))
         if duplicate:
             return {"booked": False, "booking_status": "conflict", "error": "That slot has already been booked. Please choose another available slot."}
         if not calendar_svc.is_valid(rules, calendar_svc.all_busy(cal, bookings, 30), start):
@@ -929,13 +1024,16 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
             log.warning("calendar booking failed: %s", type(e).__name__)
             return {"booked": False, "booking_status": "calendar_error", "error": "The calendar could not confirm that booking. Please choose another slot or try again."}
         st = dt.datetime.fromisoformat(start)
-        s.add(Booking(persona_id=p.id, conversation_id=conv.id, guest_name=guest_name, guest_email=guest_email,
-                      start=start, end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=args.get("topic", ""), calendar_event_id=ev))
+        booking = Booking(persona_id=p.id, conversation_id=conv.id, guest_name=guest_name, guest_email=guest_email,
+                          start=start, end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=args.get("topic", ""),
+                          calendar_event_id=ev, cancel_token=secrets.token_urlsafe(18))
+        s.add(booking)
         if conv.visitor_name in ("", "Visitor", "Voice caller") and guest_name: conv.visitor_name = guest_name
         if not s.scalar(select(Lead).where(Lead.conversation_id == conv.id)):  # a booking is always a lead
             s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=guest_name, contact=guest_email, intent=args.get("topic") or "Booked a meeting"))
         s.commit(); return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur,
-                             "timezone": "Asia/Kolkata", "calendar_event_id": ev, "on_calendar": not str(ev).startswith("mock-")}
+                             "timezone": "Asia/Kolkata", "calendar_event_id": ev, "on_calendar": not str(ev).startswith("mock-"),
+                             "cancel_token": booking.cancel_token}
     if name == "capture_lead":
         s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=args.get("name", ""), contact=args.get("contact", ""), intent=args.get("intent", "")))
         if conv.visitor_name in ("", "Visitor", "Voice caller") and args.get("name"): conv.visitor_name = args["name"][:60]

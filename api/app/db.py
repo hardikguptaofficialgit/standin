@@ -150,6 +150,14 @@ class Booking(Base):
     end: Mapped[str] = mapped_column(String)
     topic: Mapped[str] = mapped_column(String, default="")
     calendar_event_id: Mapped[str] = mapped_column(String, default="")
+    # The visitor's handle on their own booking. Unguessable, so a confirmation link cannot be
+    # walked by changing an id, and it is the only thing needed to cancel or move a booking.
+    cancel_token: Mapped[str] = mapped_column(String, default="", index=True)
+    # confirmed | cancelled. A cancelled booking stops occupying its slot but stays in the record,
+    # because the owner still needs to see what was cancelled and when.
+    status: Mapped[str] = mapped_column(String, default="confirmed")
+    cancelled_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
+    rescheduled_from: Mapped[str] = mapped_column(String, default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 
 class ProviderSpend(Base):
