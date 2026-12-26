@@ -6,8 +6,6 @@ services:
     rootDir: api
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
-    dockerCommand: >-
-      sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 75"
     envVars:
       - key: DATABASE_URL
         fromDatabase:
