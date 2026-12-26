@@ -9,7 +9,7 @@ import { Backdrop, Logo, Pill, SayaLoader } from "@/components/ui";
 import { Orb } from "@/components/Orb";
 import { ProfileAvatar, profileAvatarUrl } from "@/components/ProfileAvatar";
 
-type Msg = { role: "visitor" | "persona" | "owner"; text: string; tools?: any[]; id?: string };
+type Msg = { role: "visitor" | "persona" | "owner"; text: string; tools?: any[]; id?: string; sources?: { id?: string; used?: boolean }[] };
 type BookingSlot = { start: string; say: string };
 type BookingDraft = BookingSlot & { name?: string; email?: string; topic?: string };
 type ConversationSnapshot = { conversationId: string; messages: Msg[]; bookingDraft: BookingDraft | null; savedAt: number };
@@ -39,6 +39,16 @@ const answeredIn = (text: string, code: string) => { if (!text) return false; if
 // gets one way forward instead of a dead end. The offer is phrased as an offer, so it stays true
 // even if the answer was partial.
 const LOOKS_UNANSWERED = /(\b(?:i (?:do not|don't) know|i (?:am|'m) not sure|i (?:do not|don't) have (?:that|this|any)|i (?:could not|couldn't) find|not (?:sure|certain)|no information)\b|नहीं पता|जानकारी नहीं|पता नहीं|mujhe nahi pata|pata nahi)/i;
+// A source is named only when the server says the answer used it, never because it was fetched.
+// Retrieval always returns a few chunks; naming one of those would credit a source the answer did
+// not lean on. The label is the visitor's words for it, not the chunk id.
+const SOURCE_LABEL: Record<string, string> = { "profile:bio": "his bio", "profile:rates": "his rates", "profile:faq": "an answer he wrote on this page", "profile:links": "his links" };
+const sourceLine = (sources?: { id?: string; used?: boolean }[]) => {
+  const used = (sources || []).filter((s) => s && s.used === true && typeof s.id === "string").slice(0, 2);
+  if (!used.length) return "";
+  const labels = used.map((s) => (s.id as string).startsWith("doc:") ? `\u201c${(s.id as string).slice(4)}\u201d` : SOURCE_LABEL[s.id as string] || "his page");
+  return labels.length === 1 ? `From ${labels[0]}` : `From ${labels[0]} and ${labels[1]}`;
+};
 const LANG: Record<string, string> = { hinglish: "Hinglish", "hi-IN": "Hindi", "ta-IN": "Tamil", "en-IN": "English", "te-IN": "Telugu", "kn-IN": "Kannada", "bn-IN": "Bengali", "mr-IN": "Marathi" };
 const linkLabel = (link: { label?: string; url: string }) => {
   if (link.label?.trim()) return link.label.trim();
@@ -197,7 +207,7 @@ export default function PublicPersona() {
       const response = await fetch(`${API}/api/p/${handle}/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: JSON.stringify({ text: t, conversation_id: cid }) });
       if (!response.ok || !response.body) throw new Error("The conversation could not be reached.");
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let pending = ""; let tools: any[] = [];
-      const updateReply = (reply: string, nextTools = tools) => setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], role: "persona", text: reply, tools: nextTools }; return next; });
+      const updateReply = (reply: string, nextTools = tools, nextSources: { id?: string; used?: boolean }[] = []) => setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], role: "persona", text: reply, tools: nextTools, sources: nextSources }; return next; });
       for (;;) {
         const { value, done } = await reader.read(); if (done) break;
         pending += decoder.decode(value, { stream: true });
@@ -212,7 +222,7 @@ export default function PublicPersona() {
             // that writes the instruction to say so, so the two cannot drift apart. The phrase list is
             // only a fallback for a server that does not send the flag yet.
             const unanswered = typeof event.unanswered === "boolean" ? event.unanswered : LOOKS_UNANSWERED.test(event.reply || "");
-            setStatus(null); if (!event.takeover && unanswered) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } }));  }
+            setStatus(null); if (!event.takeover && unanswered) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools, Array.isArray(event.sources) ? event.sources : []); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } }));  }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
       }
@@ -667,6 +677,7 @@ export default function PublicPersona() {
                 <div className="max-w-[78%]">
                   {m.role === "owner" && <div className="mb-0.5 text-[11px] font-medium text-peach-deep">{p.name} (live)</div>}
                   <div className={m.role === "visitor" ? "rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-[13.5px] leading-relaxed text-canvas" : "hairline whitespace-pre-wrap rounded-2xl rounded-bl-md px-3.5 py-2 text-[13.5px] leading-relaxed"} style={m.role === "visitor" ? {} : { background: m.role === "owner" ? "#f8dacb" : "#fbfbfd" }}>{m.text}</div>
+                  {m.role === "persona" && sourceLine(m.sources) && <div className="mt-1.5 text-[11.5px] text-ink-mute">{sourceLine(m.sources)}</div>}
                   {m.tools && m.tools.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{m.tools.map((t, j) => { const [l, I, tone] = TOOL_LABEL[t.name] || [t.name, Search, "white"]; return <Pill key={j} tone={tone}><I size={11} />{l}</Pill>; })}</div>}
                   {i === latestAvailabilityIndex && !bookingDraft && !bookingComplete && (m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : []).length > 0 && <SlotPicker slots={(m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : [])} onConfirm={chooseSlot} disabled={busy} />}
                 </div>

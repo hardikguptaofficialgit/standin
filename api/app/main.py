@@ -1132,7 +1132,6 @@ async def ws_stt(ws: WebSocket, handle: str):
                         return
                     chunk = msg.get("bytes")
                     if chunk:
-                        last_audio["t"] = time.time()
                         if not started:
                             await up.send(json.dumps({"event": "speech_start"})); started = True
                         await up.send(json.dumps({"event": "audio_input", "audio": base64.b64encode(chunk).decode()}))
@@ -1146,15 +1145,21 @@ async def ws_stt(ws: WebSocket, handle: str):
                     ev = js.get("event")
                     if ev == "transcript.partial":
                         text = js.get("text", "")
+                        if text.strip(): last_audio["t"] = time.time()
                         await ws.send_json({"type": "partial", "text": text})
                         if text and wants_meeting(text) and not warmed:
                             warmed = True
                             asyncio.create_task(prefetch_slots(pid))
                     elif ev == "transcript.final":
+                        if (js.get("text") or "").strip(): last_audio["t"] = time.time()
                         await ws.send_json({"type": "final", "text": js.get("text", ""), "language": js.get("language", "")})
                         return
             async def silence_watch():
-                """A call with no sound in it is over. Enforced here so a stale tab cannot hold it open."""
+                """A call with no sound in it is over. Enforced here so a stale tab cannot hold it open.
+
+                The clock resets on recognised speech, not on audio packets: a muted or silent
+                microphone still sends frames, so counting packets would never end a quiet call.
+                """
                 while True:
                     await asyncio.sleep(1)
                     if time.time() - last_audio["t"] > config.CALL_SILENCE_SECONDS:
