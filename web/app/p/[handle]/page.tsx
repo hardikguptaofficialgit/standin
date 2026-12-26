@@ -635,7 +635,18 @@ export default function PublicPersona() {
             </div>)}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="clay-sm m-1 flex items-center gap-1 bg-white p-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${first}...`} className="h-9 flex-1 bg-transparent px-3 text-[13.5px] outline-none placeholder:text-ink-mute" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message ${first}...`} className="h-9 min-w-0 flex-1 bg-transparent px-3 text-[13.5px] outline-none placeholder:text-ink-mute" />
+          {/* The language belongs with the message being written, not in the header. Same switch as
+              before: it sends a real request, and the chip only names a language an answer arrived in. */}
+          <label className="flex shrink-0 items-center gap-1 rounded-full pl-1 text-[11.5px] text-ink-mute">
+            <Languages size={13} />
+            <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
+              aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
+              className="max-w-[104px] rounded-full bg-transparent py-1 pr-1 text-[11.5px] text-ink-soft outline-none">
+              <option value="">{lang ? "" : "Language"}</option>
+              {[...LANG_CHOICES].sort((a, b) => { const own = (c: string) => ((p.languages || []).includes(c) || (p.languages || []).includes(`${c}-IN`) ? 0 : 1); return own(a[0]) - own(b[0]); }).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            </select>
+          </label>
           <button type="button" aria-label="Talk instead" onClick={() => setMode("voice")} className="grid h-8 w-8 place-items-center rounded-full text-ink-soft hover:bg-paper-2"><Mic size={15} /></button>
           <motion.button aria-label="Send" whileTap={{ scale: 0.94 }} className="grid h-8 w-8 place-items-center rounded-full bg-ink text-canvas"><Send size={14} /></motion.button>
         </form>
@@ -645,7 +656,7 @@ export default function PublicPersona() {
     <main className="relative min-h-screen pb-10 lg:h-dvh lg:overflow-hidden lg:pb-0">
       <Backdrop />
       <div className="sticky top-0 z-30 border-b border-rule bg-canvas/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-12 w-[min(1040px,calc(100%-2rem))] items-center justify-between">
+        <div className="mx-auto flex h-14 w-[min(1040px,calc(100%-2rem))] items-center justify-between">
           <Logo />
           <span className="flex items-center gap-1.5">
             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(share); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* clipboard can be blocked */ } }}
@@ -709,22 +720,9 @@ export default function PublicPersona() {
         </aside>
 
         <section className="glass order-1 hidden min-h-0 min-w-0 flex-col p-2 lg:order-2 lg:flex lg:h-full">
-          <div className="flex items-center justify-between px-3 pb-2 pt-1">
+          <div className="flex items-center justify-between px-3 pb-2.5 pt-2">
             <span className="text-[12.5px] text-ink-mute">{first}&rsquo;s Saya</span>
             <div className="flex items-center gap-2.5">
-            {/* The language switch sits with the tabs, not against the name. Its list leads with the
-                languages the owner actually speaks, then the rest of what Saya can answer in. */}
-            <label className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-mute">
-              <Languages size={13} />
-              <span className="hidden sm:inline">{lang ? "Answering in" : "Answer in"}</span>
-              <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
-                aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
-                className="hairline h-7 rounded-full bg-white/80 px-2 pr-1 text-[11.5px] text-ink-soft">
-                {!lang && <option value="">{p.languages?.length ? "Same as " + first : "Language"}</option>}
-                {[...LANG_CHOICES].sort((a, b) => { const own = (c: string) => ((p.languages || []).includes(c) || (p.languages || []).includes(`${c}-IN`) ? 0 : 1); return own(a[0]) - own(b[0]); }).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-              </select>
-            </label>
-            <span className="h-4 w-px bg-rule/60" />
             <div className="clay-pressed flex p-0.5">
               {TABS.map(([m, label, I]) => (
                 <button key={m} onClick={() => setMode(m)} className="relative flex h-7 items-center rounded-[10px] px-3 text-[12.5px] font-medium">
