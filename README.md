@@ -21,8 +21,8 @@ in your cloned voice, in the caller's language, and it books the meeting.
 
 ## What it is
 
-A freelancer or small business shares one link, `/p/<handle>` (locally:
-`localhost:3100/p/hardik`). A visitor opens it and either types or presses talk. StandIn
+A freelancer or small business shares one link, `/p/<handle>`. The live demo is
+`https://standin.takealookatmy.cv/p/strykerin`; a fresh local seed creates `/p/hardik`. A visitor opens it and either types or presses talk. StandIn
 transcribes the caller, answers from the owner's own profile, documents and rates, speaks the
 answer in the owner's cloned voice, and can check a calendar, book a slot and capture a lead
 during the same turn. The owner builds the persona in Studio, watches conversations live, and
@@ -171,7 +171,7 @@ npx next dev -p 3100
 ```
 
 Open <http://localhost:3100>, sign in with the dev sign-in on `/login`, then open
-`/p/hardik` and press talk. Allow the microphone.
+`/p/strykerin` on the deployment (`/p/hardik` from a local seed) and press talk. Allow the microphone.
 
 **The shortest honest path from clone to a working voice turn** is the API alone, no browser:
 
