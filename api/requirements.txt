@@ -5,7 +5,7 @@ httpx==0.28.1
 pydantic==2.14.2
 pypdf==6.21.4
 python-multipart==0.0.32
-SQLAlchemy==2.1.6
+SQLAlchemy==2.0.59
 boto3>=1.35,<2
 uvicorn==0.54.0
 psycopg[binary]>=3.2

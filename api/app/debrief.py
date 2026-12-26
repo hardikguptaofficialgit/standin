@@ -43,7 +43,8 @@ def transcript_of(conversation, limit: int = 6000) -> str:
         if message.role not in ("visitor", "persona", "owner"):
             continue
         who = {"visitor": caller, "persona": "saya", "owner": "owner"}[message.role]
-        lines.append(f"{who}: {re.sub(r'\\s+', ' ', message.text or '').strip()}")
+        flat = re.sub(r'\s+', ' ', message.text or '').strip()
+        lines.append(f"{who}: {flat}")
     return "\n".join(lines)[-limit:]
 
 
