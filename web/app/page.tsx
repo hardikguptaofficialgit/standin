@@ -1,73 +1,50 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, ArrowUpRight, CalendarCheck, ChatCircle, Microphone, BookOpenText, Hand, Users, ShieldCheck, Translate, Waveform, UserPlus, MagnifyingGlass } from "@phosphor-icons/react";
-import { Backdrop, Logo, Nav, SectionHead, W } from "@/components/ui";
+import { Logo, Nav, W } from "@/components/ui";
 import { token } from "@/lib/api";
-import HeroAscii from "@/components/bg/HeroAscii";
-import { Marquee } from "@/components/ui-kit/marquee";
-import { AnimatedList } from "@/components/ui-kit/animated-list";
-import { NumberTicker } from "@/components/ui-kit/number-ticker";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui-kit/accordion";
-import { ModelStack } from "@/components/ModelStack";
 
-const ease = [0.22, 1, 0.36, 1] as [number, number, number, number];
-const fade = (d = 0) => ({ initial: { opacity: 0, y: 8 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-40px" }, transition: { duration: 0.5, delay: d, ease } });
-const pixelColors = ["#a99fe0", "#9cc6e4", "#a8dcc3", "#c9c1f0"];
+/* The landing page is set like a page, not like a product template: one serif headline,
+   hairline rules, monospaced labels for anything factual, and real product output as the
+   only illustration. No wallpaper, no cards, no icons, no numbers we cannot point at. */
 
-function PixelField({ className = "" }: { className?: string }) {
-  const pixels = Array.from({ length: 72 }, (_, i) => {
-    const x = (i * 37) % 101;
-    const y = (i * 61) % 101;
-    return { x, y, color: pixelColors[i % pixelColors.length], size: 7 + (i % 3) * 2 };
-  });
-  return (
-    <div aria-hidden className={`pixel-field ${className}`}>
-      {pixels.map((pixel, i) => (
-        <motion.span
-          key={i}
-          className="pixel-field__cell"
-          style={{ left: `${pixel.x}%`, top: `${pixel.y}%`, width: pixel.size, height: pixel.size, backgroundColor: pixel.color }}
-          animate={{ opacity: [0.28, 0.8, 0.28], y: [0, -3, 0] }}
-          transition={{ duration: 3.2 + (i % 4) * 0.35, repeat: Infinity, delay: (i % 7) * 0.18, ease: "easeInOut" }}
-        />
-      ))}
-    </div>
-  );
-}
+// Read off the deployed API on 26 Dec 2026 (Render free tier, three warm turns, the same
+// question each time). Re-measure before changing these; they are evidence, not decoration.
+const MEASURED = { first: "1.5", full: "4.0", date: "26 December 2026" };
 
-function SoundWave() {
-  const shouldReduce = useReducedMotion();
-  const bars = [
-    { min: 4, mid: 12, max: 6 },
-    { min: 6, mid: 15, max: 8 },
-    { min: 8, mid: 17, max: 10 },
-    { min: 5, mid: 14, max: 7 },
-    { min: 4, mid: 10, max: 5 },
-  ];
-  return (
-    <div aria-hidden="true" className="flex h-4 items-center gap-[2.5px] px-0.5">
-      {bars.map((b, i) => (
-        <motion.span
-          key={i}
-          className="w-[2px] rounded-full"
-          style={{ backgroundColor: "var(--color-lilac-deep)", opacity: 0.6 }}
-          animate={shouldReduce ? { height: b.min + 4 } : { height: [b.min, b.mid, b.max, b.mid * 0.75, b.min] }}
-          transition={
-            shouldReduce
-              ? { duration: 0 }
-              : { duration: 1.15, repeat: Infinity, ease: "easeInOut", delay: i * 0.14 }
-          }
-        />
-      ))}
-    </div>
-  );
-}
+const LANGUAGES = ["English", "हिन्दी", "தமிழ்", "తెలుగు", "ಕನ್ನಡ", "বাংলা", "मराठी", "ગુજરાતી", "മലയാളം", "ਪੰਜਾਬੀ", "ଓଡ଼ିଆ"];
 
-function ClaimBar({ className = "" }: { className?: string }) {
+const STEPS: [string, string][] = [
+  ["Someone opens your link", "They see your name, what you do, and what you charge. Nothing they did not ask for."],
+  ["They type or talk", "Their language is read off what they wrote or said, not picked from a menu. Hinglish included."],
+  ["It answers from your material", "Bio, rates, FAQs, documents you uploaded. Outside that, it says it does not know and saves the question."],
+  ["It offers a time and books it", "Real slots, offered in the conversation, booked only when the visitor picks one."],
+];
+
+const PARTS: [string, string][] = [
+  ["Speech to text", "Sarvam Saaras v4 in codemix mode, streaming while the visitor is still talking"],
+  ["The answer", "Sarvam 105B, with tools for availability, booking and leads"],
+  ["Speech", "Sarvam Bulbul v4 Flash, streamed a sentence at a time, so the first sound arrives early"],
+  ["Voice cloning", "Sarvam instant cloning from a short clip, kept per persona"],
+  ["Scans", "Sarvam Vision reads a photographed or handwritten document into the knowledge base"],
+  ["The app", "Next.js 15, FastAPI, Postgres, on Render"],
+];
+
+const LIMITS: [string, string][] = [
+  ["It does not guess", "Ask something outside your material and it says it does not know. The question is kept for you."],
+  ["It does not invent a price", "Rates come from your profile or it points at the intro call. Nothing is made up on the spot."],
+  ["It does not book on its own", "Slots are offered, and only the one the visitor confirms is booked."],
+];
+
+const FAQ: [string, string][] = [
+  ["Does it sound like me?", "You record a short clip and the voice is cloned from it. Until you do, the persona speaks in a stock voice, and the page says so."],
+  ["What happens when it does not know?", "It says so in the conversation and the question is saved in Studio, so the gap is visible instead of covered up."],
+  ["Can I take over?", "Yes. Open the conversation in Studio and reply as yourself. The visitor sees your message in the same thread."],
+  ["What does it cost to run?", "The demo runs on Render's free tier with Sarvam's API. There is no card on file and no paid plan behind this page."],
+];
+
+function ClaimBar({ id = "claim" }: { id?: string }) {
   const r = useRouter(); const [h, setH] = useState("");
   const go = () => {
     const clean = h.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -75,251 +52,164 @@ function ClaimBar({ className = "" }: { className?: string }) {
     r.push(target);
   };
   return (
-    <form onSubmit={(e) => { e.preventDefault(); go(); }} className={`clay flex w-full max-w-[22rem] items-center gap-1 p-1 ${className}`} style={{ borderRadius: 999 }}>
-      <label htmlFor="claim" className="pl-3.5 font-mono text-[12.5px] text-ink-mute">standin.ai/</label>
-      <input id="claim" name="handle" autoComplete="username" value={h} onChange={(e) => setH(e.target.value)} placeholder="yourname"
-        className="min-w-0 flex-1 bg-transparent py-1.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-mute/60" />
-      <button type="submit" className="inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas transition-colors hover:bg-ink-soft">
-        Claim <ArrowRight size={13} weight="bold" />
+    <form onSubmit={(e) => { e.preventDefault(); go(); }} className="flex w-full max-w-[26rem] items-stretch border border-ink">
+      <label htmlFor={id} className="flex min-w-0 flex-1 items-center gap-0.5 pl-3">
+        <span className="shrink-0 font-mono text-[12.5px] text-ink-mute">standin.ai/</span>
+        <input id={id} name="handle" autoComplete="username" value={h} onChange={(e) => setH(e.target.value)} placeholder="yourname"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[14px] font-medium text-ink outline-none placeholder:text-ink-mute/60" />
+      </label>
+      <button type="submit" className="shrink-0 bg-ink px-4 text-[13px] font-medium text-canvas transition-colors hover:bg-ink-soft">
+        Claim
       </button>
     </form>
   );
 }
 
-function CallCard() {
- const lines: [string, string][] = [
-  ["them", "Bhai, ek app banwana tha. Kitna charge karte ho?"],
-  ["standin", "Depends on the scope. Usually we start with a quick discovery call to understand what you need."],
-  ["them", "Achha, kal 3 baje baat kar sakte hain?"],
-];
+function Turn() {
   return (
-    <div className="glass p-2" style={{ borderRadius: 22, background: "oklch(97.6% 0.011 80 / 0.97)" }}>
-      <div className="clay flex items-center gap-3 p-3" style={{ borderRadius: 16 }}>
-       <div className="clay-sm relative grid h-9 w-9 shrink-0 place-items-center overflow-visible rounded-full bg-lilac">
-  <Image
-    src="/images/profile.png"
-    alt="Profile"
-    fill
-    className="rounded-full object-cover"
-    sizes="36px"
-  />
-
-  <span
-    aria-label="Live"
-    className="absolute -bottom-0.5 -right-0.5 z-10 h-3 w-3 rounded-full border-[1.5px] border-white bg-mint shadow-[0_1px_2px_oklch(40%_0.03_70_/_0.1)]"
-  />
-</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">Hardik&rsquo;s StandIn</p>
-          <p className="text-[12px] text-ink-mute">On a call with Ravi · Hinglish</p>
+    <figure className="border border-rule bg-white">
+      <figcaption className="flex items-center justify-between border-b border-rule px-4 py-2 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">
+        <span>A real turn</span>
+        <span>/p/strykerin</span>
+      </figcaption>
+      <div className="divide-y divide-rule">
+        <div className="grid grid-cols-[4.5rem_1fr] gap-3 px-4 py-3.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">Visitor</span>
+          <p className="text-[13.5px] leading-relaxed text-ink">What do you do?</p>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <SoundWave />
-          <span className="tnum rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[11px] text-ink-soft">01:42</span>
+        <div className="grid grid-cols-[4.5rem_1fr] gap-3 px-4 py-3.5">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">StandIn</span>
+          <p className="text-[13.5px] leading-relaxed text-ink">I build full-stack and AI products. My recent work uses Next.js front ends with Python APIs behind them, and voice AI on Sarvam.</p>
         </div>
       </div>
-      <ol className="space-y-2 px-2 pb-1 pt-3">
-        {lines.map(([who, t], i) => (
-          <li key={i}
-            className={who === "them" ? "ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[13px] text-canvas" : "w-fit max-w-[85%] rounded-2xl rounded-bl-md bg-white px-3 py-2 text-[13px] hairline"}>
-            {t}
-          </li>
-        ))}
-      </ol>
-      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.7, ease }}
-        className="clay-sm m-1.5 mt-2.5 flex items-center gap-2.5 bg-mint px-3 py-2.5">
-        <CalendarCheck size={16} weight="duotone" className="shrink-0 text-mint-deep" />
-        <div className="min-w-0"><p className="text-[13px] font-medium">Discovery call booked</p><p className="text-[12px] text-ink-soft">Sun 1 Nov, 3:00 PM IST · invite sent</p></div>
-      </motion.div>
-    </div>
+      <div className="border-t border-rule px-4 py-2.5 font-mono text-[11px] text-ink-mute">
+        first sound {MEASURED.first}s &middot; whole reply synthesised {MEASURED.full}s &middot; measured {MEASURED.date}
+      </div>
+    </figure>
   );
 }
 
-function CalendarMockup() {
-  const days = ["M", "T", "W", "T", "F", "S", "S"];
+function Rows({ items }: { items: [string, string][] }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16, rotate: 1.5 }}
-      animate={{ opacity: 1, y: 0, rotate: 0 }}
-      transition={{ duration: 0.65, delay: 0.35, ease }}
-      className="glass ml-auto w-full max-w-[340px] p-2"
-      style={{ borderRadius: 20 }}
-    >
-      <div className="clay p-3" style={{ borderRadius: 15 }}>
-        <div className="flex items-center justify-between">
-          <div><p className="text-[12px] font-medium">Your calendar</p><p className="text-[11px] text-ink-mute">November 2025</p></div>
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-mint text-mint-deep"><CalendarCheck size={14} weight="duotone" /></span>
+    <dl className="border-t border-rule">
+      {items.map(([k, v], i) => (
+        <div key={k} className={`grid gap-1 py-4 sm:grid-cols-[13rem_1fr] sm:gap-6 ${i ? "border-t border-rule" : ""}`}>
+          <dt className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-ink-mute">{k}</dt>
+          <dd className="max-w-[62ch] text-[14.5px] leading-relaxed text-ink-soft">{v}</dd>
         </div>
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] text-ink-mute">
-          {days.map((day, i) => <span key={`${day}-${i}`} className="py-1">{day}</span>)}
-          {Array.from({ length: 21 }, (_, i) => <span key={i} className={`grid h-6 place-items-center rounded-md ${i === 11 ? "bg-ink text-canvas" : i === 15 ? "bg-lilac text-ink" : "text-ink-soft"}`}>{i + 1}</span>)}
-        </div>
-        <motion.div initial={{ scaleX: 0.8, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ duration: 0.45, delay: 0.9, ease }} className="mt-3 flex origin-left items-center justify-between rounded-xl bg-mint px-3 py-2">
-          <div><p className="text-[11px] font-medium">Discovery call</p><p className="text-[10px] text-ink-soft">Sun · 3:00 PM IST</p></div>
-          <span className="text-[10px] font-medium text-mint-deep">Booked</span>
-        </motion.div>
-      </div>
-    </motion.div>
+      ))}
+    </dl>
   );
 }
-
-const langs = ["English", "हिन्दी", "Hinglish", "தமிழ்", "मराठी", "తెలుగు", "ಕನ್ನಡ", "বাংলা"];
-
-const steps: [string, string, any][] = [
-  ["Record 30 seconds", "Read a paragraph aloud. It clones your voice.", Microphone],
-  ["Add what you know", "Bio, rates, FAQs and docs. Unknowns become a message for you.", BookOpenText],
-  ["Share your link", "It answers, qualifies and books from your Google Calendar.", CalendarCheck],
-];
-
-const events: [string, string, any, string][] = [
-  ["Ravi asked about rates", "Hinglish · chat", ChatCircle, "bg-lilac"],
-  ["Checked your calendar", "3 free slots tomorrow", MagnifyingGlass, "bg-sky"],
-  ["Meeting booked", "Sun 3:00 PM IST", CalendarCheck, "bg-mint"],
-  ["New lead saved", "Priya · design agency", UserPlus, "bg-butter"],
-  ["Voice call answered", "Tamil · 2m 10s", Waveform, "bg-peach"],
-];
-
-const faqs: [string, string][] = [
-  ["Does it really sound like me?", "Yes. Your 30 second sample is cloned into your persona. Callers hear your voice, in their language."],
-  ["What if it doesn't know an answer?", "It only answers from what you gave it. Anything else, it says so and saves a message for you."],
-  ["Can I jump in?", "Any time. Open the dashboard, hit Take over, and you are replying live as yourself."],
-  ["Which languages work?", "English, Hindi, Hinglish, Tamil, Marathi, Telugu, Kannada and Bengali, detected automatically."],
-];
 
 export default function Landing() {
   return (
-    <main className="relative min-h-screen">
-      <Backdrop />
+    <main className="min-h-screen bg-canvas text-ink">
       <Nav />
 
-      <div className="relative isolate">
-      <HeroAscii />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-canvas/55" />
-      <section className={`${W} grid items-center gap-10 pb-14 pt-14 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]`}>
-        <div className="rounded-[28px] bg-canvas/92 p-5 backdrop-blur-xl md:-ml-5 md:p-6" style={{ boxShadow: "0 10px 30px -12px rgba(60,50,110,.18)" }}>
-          <motion.a href="/p/hardik" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-white/70 pl-1 pr-2.5 text-[12px] text-ink-soft hairline hover:text-ink">
-            <span className="rounded-full bg-mint px-1.5 text-[11px] font-medium text-ink">New</span> Voice in 8 languages, detected automatically <ArrowRight size={11} />
-          </motion.a>
-          <h1 className="display mt-4 max-w-[14ch] text-[40px] md:text-[52px]">{"You, on call. Even when you’re not.".split(" ").map((w, i) => (
-            <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 + i * 0.04, ease }}>{w}</motion.span>))}</h1>
-          <motion.p {...fade(0.15)} className="mt-4 max-w-[40ch] text-[15px] leading-relaxed text-ink-soft">
-            StandIn gives you a link where anyone can chat or talk to an AI you, in your voice and their language. It answers, qualifies and books calls while you work.
-          </motion.p>
-          <motion.div {...fade(0.25)} className="mt-6"><ClaimBar /></motion.div>
-          <motion.div {...fade(0.3)} className="mt-3 flex items-center gap-4 text-[12.5px] text-ink-mute">
-            <Link href="/p/strykerin" className="inline-flex items-center gap-1 text-ink-soft underline decoration-ink/20 underline-offset-4 hover:text-ink">Try Hardik’s StandIn <ArrowUpRight size={12} /></Link>
-            <span>Free in beta · no card</span>
-          </motion.div>
+      <section className={`${W} grid gap-12 pb-16 pt-12 md:pt-20 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16`}>
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-mute">A persona you can call</p>
+          <h1 className="display mt-5 text-[42px] leading-[0.94] tracking-[-0.03em] sm:text-[58px] lg:text-[68px]">
+            You, on call.<br />Even when you&rsquo;re not.
+          </h1>
+          <p className="mt-6 max-w-[46ch] text-[16px] leading-relaxed text-ink-soft">
+            One page at your own address. Visitors talk or type to an AI that answers from what you gave it,
+            in a voice, in their language, and can book a time with you.
+          </p>
+          <div className="mt-8"><ClaimBar /></div>
+          <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-mute">
+            <Link href="/p/strykerin" className="text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink">Talk to Hardik&rsquo;s StandIn &rarr;</Link>
+            <span>Free while in beta &middot; no card</span>
+          </p>
         </div>
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1, ease }} className="mx-auto w-full max-w-[400px]"><CallCard /></motion.div>
-      </section>
-      </div>
-
-      <section aria-label="Languages" className="border-y border-rule bg-white/40">
-        <div className={`${W} flex flex-wrap items-center gap-x-5 gap-y-2 py-3`}>
-          <p className="eyebrow shrink-0">Answers in</p>
-          {langs.map((l) => (
-            <span key={l} className="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-[13.5px] font-medium text-ink-soft hairline">{l}</span>
-          ))}
-          <span className="text-[12.5px] text-ink-mute">detected from the caller, no picker</span>
-        </div>
+        <div className="lg:pt-14"><Turn /></div>
       </section>
 
-      <section id="how" className={`${W} scroll-mt-16 py-16`}>
-        <motion.div {...fade()}><SectionHead eyebrow="How it works" title="Five minutes to a second you.">Teach it once. It handles the calls you would have missed.</SectionHead></motion.div>
-        <ol className="grid overflow-hidden rounded-[18px] hairline bg-white/50 md:grid-cols-3">
-          {steps.map(([t, d, I], i) => (
-            <motion.li key={t} {...fade(i * 0.06)} className={`p-5 ${i ? "border-t border-rule md:border-l md:border-t-0" : ""}`}>
-              <div className="flex items-center justify-between"><span className="clay-sm grid h-8 w-8 place-items-center bg-white"><I size={16} weight="duotone" /></span><span className="tnum font-mono text-[11px] text-ink-mute">0{i + 1}</span></div>
-              <h3 className="mt-5 text-[15px] font-medium" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{t}</h3>
-              <p className="mt-1 text-[13.5px] text-ink-soft">{d}</p>
-            </motion.li>
+      <section id="how" className={`${W} scroll-mt-16 border-t border-ink py-14`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="display text-[26px] sm:text-[32px]">What happens when someone opens your link</h2>
+          <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">Four things, in order</p>
+        </div>
+        <ol className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(([t, d], i) => (
+            <li key={t} className="border-t border-rule pt-4">
+              <span className="tnum font-mono text-[11.5px] text-ink-mute">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="mt-2 text-[15px] font-medium" style={{ fontFamily: "var(--font-sans)", letterSpacing: 0 }}>{t}</h3>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">{d}</p>
+            </li>
           ))}
         </ol>
       </section>
 
-      <section id="features" className="border-t border-rule">
-        <div className={`${W} scroll-mt-16 py-16`}>
-          <motion.div {...fade()}><SectionHead eyebrow="Features" title="Read every call. Take over any time." /></motion.div>
-          <div className="grid gap-3 md:grid-cols-6">
-            <motion.div {...fade()} className="clay p-5 md:col-span-3 md:row-span-2">
-              <p className="text-[15px] font-medium">Live activity</p>
-              <p className="mt-1 text-[13.5px] text-ink-soft">Every chat, call, lead and booking lands on your dashboard as it happens.</p>
-              <div className="mt-4 h-[236px] overflow-hidden">
-                <AnimatedList delay={1600}>
-                  {events.map(([t, s, I, bg]) => (
-                    <div key={t} className="flex w-full items-center gap-3 rounded-xl bg-white p-2.5 hairline">
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${bg}`}><I size={15} /></span>
-                      <div className="min-w-0"><p className="text-[13px] font-medium">{t}</p><p className="text-[12px] text-ink-mute">{s}</p></div>
-                    </div>
-                  ))}
-                </AnimatedList>
-              </div>
-            </motion.div>
-            <motion.div {...fade(0.06)} className="clay p-5 md:col-span-3 md:row-span-2">
-              <p className="text-[15px] font-medium">Calendar handoff</p>
-              <p className="mt-1 text-[13.5px] text-ink-soft">StandIn finds a time, books the call and sends the invite while you stay focused.</p>
-              <div className="mt-4"><CalendarMockup /></div>
-            </motion.div>
-            {([["One-tap takeover", "Jump into any conversation and reply as yourself, live.", Hand, "bg-peach"], ["Auto language", "Detects Hindi, Tamil or Hinglish and replies in kind, by voice or text.", Translate, "bg-sky"]] as const).map(([t, d, I, bg], i) => (
-              <motion.div key={t} {...fade(0.05 * i)} className="clay p-5 md:col-span-3">
-                <span className={`grid h-8 w-8 place-items-center rounded-lg ${bg}`}><I size={15} /></span>
-                <p className="mt-6 text-[14px] font-medium">{t}</p><p className="mt-0.5 text-[13px] text-ink-soft">{d}</p>
-              </motion.div>
-            ))}
+      <section id="features" className={`${W} scroll-mt-16 border-t border-rule py-14`}>
+        <h2 className="display text-[26px] sm:text-[32px]">What it is made of</h2>
+        <p className="mt-2 max-w-[54ch] text-[14.5px] leading-relaxed text-ink-soft">
+          Every speech and language model here is a Sarvam product, and the source is public.
+        </p>
+        <div className="mt-7"><Rows items={PARTS} /></div>
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+          <a href="https://github.com/hardikguptaofficialgit/standin" className="text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink">Read the source</a>
+          <a href="https://standin-api-gb6v.onrender.com/api/health" className="text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink">Live API health</a>
+        </div>
+      </section>
+
+      <section className={`${W} border-t border-rule py-14`}>
+        <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+          <div>
+            <h2 className="display text-[26px] sm:text-[32px]">What it won&rsquo;t do</h2>
+            <p className="mt-3 max-w-[38ch] text-[14.5px] leading-relaxed text-ink-soft">
+              The honesty is the feature. A persona that admits a gap is worth more than one that fills it in.
+            </p>
+            <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-mute">
+              Answers in {LANGUAGES.length} languages
+            </p>
+            <p className="mt-2 max-w-[44ch] text-[13.5px] leading-relaxed text-ink-soft">
+              {LANGUAGES.join(" · ")} — and Hinglish, which it handles without being asked.
+            </p>
           </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-            {([["Leads, sorted", "Names, asks and follow-ups.", Users, "bg-butter"], ["Credits guarded", "Rate limits on voice minutes.", ShieldCheck, "bg-lilac"]] as const).map(([t, d, I, bg], i) => (
-              <motion.div key={t} {...fade()} className="clay p-4">
-                <span className={`grid h-8 w-8 place-items-center rounded-lg ${bg}`}><I size={15} /></span>
-                <p className="mt-3 text-[14px] font-medium">{t}</p><p className="mt-0.5 text-[13px] text-ink-soft">{d}</p>
-              </motion.div>
-            ))}
-            {([[1.2, "s", "to first audio"], [8, "", "Indian languages"]] as const).map(([v, u, l]) => (
-              <motion.div key={l} {...fade()} className="glass p-4">
-                <p className="display tnum text-[30px]"><NumberTicker value={v} decimalPlaces={v % 1 ? 1 : 0} className="tracking-tight text-ink" />{u}</p>
-                <p className="mt-1 text-[12.5px] text-ink-mute">{l}</p>
-              </motion.div>
-            ))}
+          <div><Rows items={LIMITS} /></div>
+        </div>
+      </section>
+
+      <section id="faq" className={`${W} scroll-mt-16 border-t border-rule py-14`}>
+        <h2 className="display text-[26px] sm:text-[32px]">Questions, answered</h2>
+        <div className="mt-7 border-t border-rule">
+          {FAQ.map(([q, a], i) => (
+            <details key={q} className={`group py-4 ${i ? "border-t border-rule" : ""}`} open={i === 0}>
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[15px] font-medium text-ink [&::-webkit-details-marker]:hidden">
+                {q}
+                <span aria-hidden className="mt-0.5 shrink-0 font-mono text-[13px] text-ink-mute group-open:hidden">+</span>
+                <span aria-hidden className="mt-0.5 hidden shrink-0 font-mono text-[13px] text-ink-mute group-open:block">&minus;</span>
+              </summary>
+              <p className="mt-2 max-w-[64ch] text-[14px] leading-relaxed text-ink-soft">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className={`${W} border-t border-ink py-14`}>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="display text-[30px] sm:text-[38px]">Claim your link.</h2>
+            <p className="mt-2 max-w-[42ch] text-[14.5px] leading-relaxed text-ink-soft">
+              Set up a persona, give it what it should know, share the address. Five minutes.
+            </p>
           </div>
+          <ClaimBar id="claim-footer" />
         </div>
       </section>
 
-      <section id="faq" className="border-t border-rule">
-        <div className={`${W} grid scroll-mt-16 gap-8 py-16 md:grid-cols-[0.8fr_1.2fr]`}>
-          <SectionHead eyebrow="FAQ" title="Questions, answered." />
-          <Accordion type="single" collapsible defaultValue="0" className="rounded-[18px] bg-white/60 px-5 hairline">
-            {faqs.map(([q, a], i) => (
-              <AccordionItem key={q} value={String(i)}>
-                <AccordionTrigger className="py-3.5 text-[14px]">{q}</AccordionTrigger>
-                <AccordionContent className="text-[13.5px] text-ink-soft">{a}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </section>
-
-      <section className="pixel-section relative overflow-hidden border-t border-rule">
-        <PixelField className="inset-y-0 left-0 w-full opacity-60" />
-        <div className={`${W} relative z-10 py-16`}>
-          <motion.div {...fade()} className="glass flex flex-col items-start gap-5 p-7 md:flex-row md:items-center md:justify-between md:p-9">
-            <div>
-              <h2 className="display text-[28px] md:text-[34px]">Claim your link.</h2>
-              <p className="mt-1 text-[14px] text-ink-soft">Set up in five minutes. Free while in beta.</p>
-            </div>
-            <ClaimBar />
-          </motion.div>
-        </div>
-      </section>
-
-      <footer className="pixel-section relative overflow-hidden border-t border-rule">
-        <PixelField className="inset-0 opacity-45" />
-        <div className={`${W} relative z-10 flex flex-col items-start justify-between gap-4 py-7 text-[12.5px] text-ink-mute sm:flex-row sm:items-center`}>
-          <div className="flex flex-wrap items-center gap-3"><Logo /><span>Your AI persona, on call</span></div>
-          <div className="flex items-center gap-5">
-            <ModelStack />
-            <span className="border-l border-rule pl-5">Voice cloning built in</span>
-            <Link href="/p/hardik" className="hover:text-ink">Demo</Link><Link href="/login" className="hover:text-ink">Sign in</Link>
+      <footer className="border-t border-rule">
+        <div className={`${W} flex flex-col gap-4 py-7 text-[12.5px] text-ink-mute sm:flex-row sm:items-center sm:justify-between`}>
+          <div className="flex flex-wrap items-center gap-3">
+            <Logo />
+            <span>A version of you, on call.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/p/strykerin" className="hover:text-ink">Live demo</Link>
+            <a href="https://github.com/hardikguptaofficialgit/standin" className="hover:text-ink">Source</a>
+            <Link href="/login" className="hover:text-ink">Sign in</Link>
           </div>
         </div>
       </footer>
