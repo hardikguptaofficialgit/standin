@@ -41,7 +41,7 @@ export default function Availability() {
   async function save() { if (err) { toast(err, "err"); return; } setSaving(true); try { await savePersona(p, { availability: av }); await reload(); toast("Availability saved"); } catch (e: any) { toast(e.message, "err"); } finally { setSaving(false); } }
   const cal = me.calendar_status === "connected";
   return (
-    <Page title="Availability" sub="Saya offers slots inside these hours, minus anything already busy."
+    <Page title="Availability" sub="StandIn offers slots inside these hours, minus anything already busy."
       actions={<>{dirty && <button onClick={() => setAv(init)} className="h-8 rounded-full px-3 text-[13px] text-ink-soft">Discard</button>}<button onClick={save} disabled={!dirty || saving} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas disabled:opacity-40">{saving && <CircleNotch size={13} className="animate-spin" />}Save</button></>}>
       <div className="grid gap-3 lg:grid-cols-[1fr_320px]">
         <Card className="p-4">

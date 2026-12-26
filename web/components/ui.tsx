@@ -47,13 +47,13 @@
       return <img src="/brand/mark.svg" alt="" width={size} height={size} className={className} />;
     }
 
-    export function SayaLoader({ label = "Getting things ready", compact = false }: { label?: string; compact?: boolean }) {
+    export function StandInLoader({ label = "Getting things ready", compact = false }: { label?: string; compact?: boolean }) {
       return (
         <div role="status" aria-live="polite" className={`flex flex-col items-center justify-center ${compact ? "gap-2 py-8" : "min-h-[70vh] gap-3"}`}>
-          <span aria-hidden="true" className={`saya-loader-visual ${compact ? "saya-loader-visual--compact" : ""}`}>
-            <span className="saya-loader-orbit" />
-            <span className="saya-loader-core">
-              {[0, 1, 2].map((i) => <i key={i} className="saya-loader-bar" style={{ animationDelay: `${i * 120}ms` }} />)}
+          <span aria-hidden="true" className={`standin-loader-visual ${compact ? "standin-loader-visual--compact" : ""}`}>
+            <span className="standin-loader-orbit" />
+            <span className="standin-loader-core">
+              {[0, 1, 2].map((i) => <i key={i} className="standin-loader-bar" style={{ animationDelay: `${i * 120}ms` }} />)}
             </span>
           </span>
           <span className="text-[12.5px] font-medium text-ink-soft">{label}</span>
@@ -63,9 +63,9 @@
 
     export function Logo({ href = "/" }: { href?: string }) {
       return (
-        <Link href={href} aria-label="Saya home" className="group flex items-center gap-1.5">
+        <Link href={href} aria-label="StandIn home" className="group flex items-center gap-1.5">
           <Mark size={22} className="transition-transform duration-300 ease-out group-hover:-rotate-6" />
-          <span className="font-display text-[17px] leading-none tracking-[-0.01em]">Saya</span>
+          <span className="font-display text-[17px] leading-none tracking-[-0.01em]">StandIn</span>
         </Link>
       );
     }
@@ -94,11 +94,11 @@
             <nav className="flex items-center gap-1 text-[13px]">
               {right ?? (<>
                 {account && !account.empty ? <>
-                  <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href={`/p/${account.handle}`}>View your Saya</Link>
+                  <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href={`/p/${account.handle}`}>View your StandIn</Link>
                   <Link href="/studio" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Open Studio</Link>
                 </> : <>
                   <Link className="rounded-full px-2.5 py-1 text-ink-soft transition-colors hover:text-ink" href="/login">Sign in</Link>
-                  <Link href="/login?next=/onboarding" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Create your Saya</Link>
+                  <Link href="/login?next=/onboarding" className="ml-1 inline-flex h-7 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas transition-colors hover:bg-ink-soft">Create your StandIn</Link>
                 </>}
               </>)}
             </nav>

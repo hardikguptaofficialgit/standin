@@ -7,12 +7,12 @@ import { createPortal } from "react-dom";
 import { ProfileAvatar, type AvatarStyle } from "@/components/ProfileAvatar";
 
 export const AVATAR_STYLES: { value: AvatarStyle; label: string }[] = [
-  { value: "saya-01", label: "Aster" }, { value: "saya-02", label: "Milo" },
-  { value: "saya-03", label: "Nova" }, { value: "saya-04", label: "Sage" },
-  { value: "saya-05", label: "Rumi" }, { value: "saya-06", label: "Iris" },
-  { value: "saya-07", label: "Arlo" }, { value: "saya-08", label: "Zoya" },
-  { value: "saya-09", label: "Kian" }, { value: "saya-10", label: "Mina" },
-  { value: "saya-11", label: "Eli" }, { value: "saya-12", label: "Tara" },
+  { value: "standin-01", label: "Aster" }, { value: "standin-02", label: "Milo" },
+  { value: "standin-03", label: "Nova" }, { value: "standin-04", label: "Sage" },
+  { value: "standin-05", label: "Rumi" }, { value: "standin-06", label: "Iris" },
+  { value: "standin-07", label: "Arlo" }, { value: "standin-08", label: "Zoya" },
+  { value: "standin-09", label: "Kian" }, { value: "standin-10", label: "Mina" },
+  { value: "standin-11", label: "Eli" }, { value: "standin-12", label: "Tara" },
   { value: "critters-01", label: "Mochi" }, { value: "critters-02", label: "Sunny" },
   { value: "critters-03", label: "Pip" }, { value: "critters-04", label: "Miso" },
   { value: "critters-05", label: "Clover" }, { value: "critters-06", label: "Bean" },
@@ -22,7 +22,7 @@ export const AVATAR_STYLES: { value: AvatarStyle; label: string }[] = [
 ];
 
 export function AvatarStylePicker({ seed, value, background = "d9cdf6", onChange }: { seed: string; value: AvatarStyle; background?: string; onChange: (value: AvatarStyle) => void }) {
-  const groups = [["Pixel faces", AVATAR_STYLES.filter((avatar) => avatar.value.startsWith("saya-"))], ["Critters", AVATAR_STYLES.filter((avatar) => avatar.value.startsWith("critters-"))]] as const;
+  const groups = [["Pixel faces", AVATAR_STYLES.filter((avatar) => avatar.value.startsWith("standin-"))], ["Critters", AVATAR_STYLES.filter((avatar) => avatar.value.startsWith("critters-"))]] as const;
   return <div className="space-y-7">
     {groups.map(([title, avatars]) => <section key={title}><div className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-mute">{title}</div><div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {avatars.map((avatar) => <button key={avatar.value} type="button" onClick={() => onChange(avatar.value)} aria-label={`Choose ${avatar.label} avatar`} aria-pressed={value === avatar.value} className={clsx("group relative rounded-2xl border bg-white/70 p-2 text-center transition duration-200 hover:-translate-y-0.5 hover:bg-white", value === avatar.value ? "border-ink ring-2 ring-ink/10" : "border-rule")}>
@@ -61,7 +61,7 @@ export function AvatarPickerModal({ seed, value, background = "d9cdf6", onChange
             <button ref={closeButton} type="button" aria-label="Close avatar picker" onClick={() => setOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-rule bg-white text-ink-soft transition hover:text-ink sm:h-11 sm:w-11"><X size={18} /></button>
           </div>
         </div>
-        <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 overflow-y-scroll overscroll-contain px-5 py-6 sm:px-10 sm:py-10 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+        <div data-lenis-prevent="true" className="standin-scrollbar min-h-0 flex-1 overflow-y-scroll overscroll-contain px-5 py-6 sm:px-10 sm:py-10 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           <div className="mx-auto w-full max-w-[860px]">
             <p className="mb-5 max-w-xl text-[13px] leading-relaxed text-ink-soft sm:text-[14px]">Pick a friendly pixel face or a soft Critter. Every option is deterministic, so your profile stays consistent everywhere.</p>
             <AvatarStylePicker seed={seed} value={value} background={background} onChange={onChange} />

@@ -1,4 +1,4 @@
-# Saya component sources (v3 redesign, 31 Oct 2026)
+# StandIn component sources (v3 redesign, 31 Oct 2026)
 
 Style rules: light pastels, clay mixed with glass, no inset shadows, no glow, no gradients, no emojis, Phosphor icons, brand logos from thesvg.org (web/public/brands).
 

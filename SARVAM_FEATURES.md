@@ -13,7 +13,7 @@ untouched.
 
 | Feature | Sarvam products | Owner or caller sees it | Build cost paid |
 | --- | --- | --- | --- |
-| 1. Voice-first persona | Saaras v4, Sarvam 105B, Instant Voice Cloning, Bulbul v4 Flash | Owner: speak 30 s, get a finished Saya that sounds like them | ~₹0.6 per run |
+| 1. Voice-first persona | Saaras v4, Sarvam 105B, Instant Voice Cloning, Bulbul v4 Flash | Owner: speak 30 s, get a finished StandIn that sounds like them | ~₹0.6 per run |
 | 2. Sarvam Vision intake | Sarvam Vision (`/doc-ai/v1/job/parse`) | Caller: asks about a scanned or handwritten document and gets an answer | per page, see pricing |
 | 3. Voice debrief | Sarvam 105B, Bulbul (cloned voice) | Owner: a 20 s memo in their own voice after every call | ~₹0.2 per call |
 
@@ -37,7 +37,7 @@ heard. It is the fastest path from "nothing" to "a link that answers in my voice
 only works because the three Sarvam products share the same 11-language speech stack.
 
 **Demo (about 50 seconds).** Open `/voice-start`, press record, talk for 30 seconds, press
-"Build my Saya from this". Watch the four stages, hear the greeting come back in the cloned
+"Build my StandIn from this". Watch the four stages, hear the greeting come back in the cloned
 voice, then open `/p/<handle>` and ask a question the introduction answers.
 
 **Cost.** About ₹0.6: STT for 40 seconds (~₹0.33), one 105B call (~₹0.02), Bulbul + cloning
@@ -65,7 +65,7 @@ the speech port should branch on `provider` when it builds the TTS call.
 
 ---
 
-## 2. Sarvam Vision document intake — "Saya reads what pypdf cannot"
+## 2. Sarvam Vision document intake — "StandIn reads what pypdf cannot"
 
 **What it is.** The existing knowledge upload reads PDFs with `pypdf`, which returns nothing
 for a scan, a phone photo, handwriting or most Indic-script documents. The new endpoint sends
@@ -98,7 +98,7 @@ its Indic default. `content_type` is `printed`, `handwritten` or `mixed`.
 
 ---
 
-## 3. Voice debrief — "Your Saya calls you back"
+## 3. Voice debrief — "Your StandIn calls you back"
 
 **What it is.** After a chat or a call, the owner taps one button and gets a 20 second voice
 memo in their own cloned voice: who called, what they wanted, what got booked, and what still
@@ -206,7 +206,7 @@ web/app/studio/conversations/page.tsx  "Voice debrief" button and player
 ## Considered and not built
 
 - **A real phone number (Sarvam Voice Agents / Samvaad).** The single most impressive demo
-  ("call this number and talk to my Saya") but it rents a number, spends credits per minute,
+  ("call this number and talk to my StandIn") but it rents a number, spends credits per minute,
   and replaces the orchestration the speech port is building. Worth doing only if the port
   is abandoned in favour of Samvaad.
 - **Barge-in with realtime WebSocket STT.** Big perceptual win, but it rewrites the streaming
@@ -249,7 +249,7 @@ Every one of those rows has a test that forces the failure through a fake transp
 
 ## The 30 second run
 
-The bar: one person speaks Hinglish for about 20 seconds, the Saya answers in Hindi, and a
+The bar: one person speaks Hinglish for about 20 seconds, the StandIn answers in Hindi, and a
 meeting lands on the calendar. Rehearse this exact order.
 
 Before the clock starts: `/api/health` shows `sarvam_features: "on"`; the demo persona
@@ -259,11 +259,11 @@ granted from the rehearsal.
 
 | Time | Screen | Out loud | What appears |
 | --- | --- | --- | --- |
-| 0:00 | Phone or laptop on `/p/hardik`, Talk tab open, orb idle | "Yeh mera Saya hai. Main isse Hindi mein baat karta hoon." | The orb pulses; the Talk tab is armed |
+| 0:00 | Phone or laptop on `/p/hardik`, Talk tab open, orb idle | "Yeh mera StandIn hai. Main isse Hindi mein baat karta hoon." | The orb pulses; the Talk tab is armed |
 | 0:02 | Hold to talk | "Hi, main Ravi bol raha hoon. Aapka rate kya hai, aur kal shaam ko call ho sakta hai?" | Transcript streams in as Hinglish, in mixed script |
-| 0:14 | Saya speaking | (silence, let it talk) | Hinglish reply in the cloned voice, e.g. "Mera rate 25,000 rupaye per week se shuru hota hai. Kal shaam ka koi slot nahi hai, par 26 December subah 10 baje free hai, book karoon?" |
+| 0:14 | StandIn speaking | (silence, let it talk) | Hinglish reply in the cloned voice, e.g. "Mera rate 25,000 rupaye per week se shuru hota hai. Kal shaam ka koi slot nahi hai, par 26 December subah 10 baje free hai, book karoon?" |
 | 0:26 | Same screen | "Haan, kar do. Mera email ravi@example.com hai." | `check_availability` then `book_meeting` pills appear under the reply |
-| 0:33 | Saya speaking | (silence) | "Ho gaya. 26 December subah 10 baje ka meeting confirm hai. Invite aapke email par aa jayega." |
+| 0:33 | StandIn speaking | (silence) | "Ho gaya. 26 December subah 10 baje ka meeting confirm hai. Invite aapke email par aa jayega." |
 | 0:38 | Cut to Studio, Bookings + Leads | "Aur meeting calendar par hai, lead bhi log ho gaya." | The booking row with Ravi's name and time, the lead with the email, the conversation summary |
 | 0:42 | Stop | | |
 

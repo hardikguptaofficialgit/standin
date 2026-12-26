@@ -122,7 +122,7 @@ export function AiImport({ pid, onApplied, compact }: { pid?: string; onApplied?
             <button onClick={() => setPrev(null)} className="text-[12px] text-ink-soft hover:text-ink">Edit text</button></div>
           <div
             data-lenis-prevent="true"
-            className="saya-scrollbar h-[min(58vh,520px)] min-h-[220px] space-y-1.5 overflow-y-scroll overscroll-contain pr-1 [touch-action:pan-y]"
+            className="standin-scrollbar h-[min(58vh,520px)] min-h-[220px] space-y-1.5 overflow-y-scroll overscroll-contain pr-1 [touch-action:pan-y]"
             onWheel={(event) => event.stopPropagation()}
           >
             {prev.entries.map((e, i) => (

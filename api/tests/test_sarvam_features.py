@@ -45,7 +45,7 @@ PROFILE_JSON = json.dumps({
     "rates": "Freelance MVP builds start at 25,000 rupees per week.",
     "faqs": [{"q": "Do you take freelance work?", "a": "Yes, MVP builds from 25,000 rupees a week."}],
     "languages": ["en", "hinglish"], "tone": "warm, concise, professional",
-    "handle": "hardik-voice", "greeting": "Hi, main Hardik ka Saya hoon. Poochhiye kuch bhi.",
+    "handle": "hardik-voice", "greeting": "Hi, main Hardik ka StandIn hoon. Poochhiye kuch bhi.",
 })
 
 
@@ -128,7 +128,7 @@ def test_voice_first_creates_a_persona(monkeypatch):
     finally:
         s.close()
 
-    # the profile was re-indexed, so the Saya can answer from what was said
+    # the profile was re-indexed, so the StandIn can answer from what was said
     docs = client.get(f"/api/personas/{body['persona']['id']}/docs", headers=auth(token))
     assert docs.status_code == 200
 
@@ -252,7 +252,7 @@ def test_vision_failure_falls_back_to_pypdf_and_flags_review(monkeypatch):
     monkeypatch.setattr(vision_docs, "_pypdf_text", lambda data: "Rates start at 25,000 rupees per week.")
     token = login("visiondown@example.com")
     pid = client.post("/api/personas", headers=auth(token), json={
-        "handle": "vision-tw", "name": "Vision Saya", "bio": "bio for the vision fallback", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
+        "handle": "vision-tw", "name": "Vision StandIn", "bio": "bio for the vision fallback", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
     r = client.post(f"/api/personas/{pid}/docs/scan", headers=auth(token),
                     files={"file": ("rates.pdf", b"%PDF-1.4 fake", "application/pdf")})
     assert r.status_code == 200, r.text
@@ -271,7 +271,7 @@ def test_vision_partial_result_is_flagged(monkeypatch):
     monkeypatch.setattr(sarvam_ai, "parse_document", partial)
     token = login("partial@example.com")
     pid = client.post("/api/personas", headers=auth(token), json={
-        "handle": "partial-tw", "name": "Partial Saya", "bio": "bio for the partial parse", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
+        "handle": "partial-tw", "name": "Partial StandIn", "bio": "bio for the partial parse", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
     r = client.post(f"/api/personas/{pid}/docs/scan", headers=auth(token),
                     files={"file": ("mixed.pdf", b"%PDF-1.4 fake", "application/pdf")})
     assert r.status_code == 200 and r.json()["needs_review"] is True
@@ -302,7 +302,7 @@ def test_client_accepts_201_and_prefers_audio_b64(monkeypatch):
             return httpx.Response(200, json={"audio_b64": base64.b64encode(wav_bytes(0.2)).decode()})
 
     monkeypatch.setattr(sarvam_ai.httpx, "AsyncClient", FakeClient)
-    voice_id = asyncio.run(sarvam_ai.create_voice(wav_bytes(12), "saya-test", "hi-IN"))
+    voice_id = asyncio.run(sarvam_ai.create_voice(wav_bytes(12), "standin-test", "hi-IN"))
     assert voice_id == "svc-201"
     audio = asyncio.run(sarvam_ai.speak_cloned("Namaste", voice_id, "hi-IN"))
     assert audio[:4] == b"RIFF"
@@ -342,7 +342,7 @@ def test_scan_uses_sarvam_vision(monkeypatch):
     monkeypatch.setattr(sarvam_ai, "parse_document", parse_document)
     token = login("scan@example.com")
     pid = client.post("/api/personas", headers=auth(token), json={
-        "handle": "scan-tw", "name": "Scan Saya", "bio": "bio for the scan test", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
+        "handle": "scan-tw", "name": "Scan StandIn", "bio": "bio for the scan test", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
     r = client.post(f"/api/personas/{pid}/docs/scan", headers=auth(token),
                     files={"file": ("loan-form.pdf", b"%PDF-1.4 fake", "application/pdf")},
                     data={"language": "hi-IN"})
@@ -357,7 +357,7 @@ def test_scan_reports_why_vision_was_unavailable(monkeypatch):
     monkeypatch.setattr(config, "SARVAM_API_KEY", "")
     token = login("scan2@example.com")
     pid = client.post("/api/personas", headers=auth(token), json={
-        "handle": "scan-tw2", "name": "Scan Saya", "bio": "bio for the scan test", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
+        "handle": "scan-tw2", "name": "Scan StandIn", "bio": "bio for the scan test", "languages": ["en"], "faqs": [], "links": []}).json()["id"]
     r = client.post(f"/api/personas/{pid}/docs/scan", headers=auth(token),
                     files={"file": ("photo.png", b"\x89PNG\r\n\x1a\n", "image/png")})
     assert r.status_code == 422

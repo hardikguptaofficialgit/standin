@@ -5,7 +5,7 @@ export const PUBLIC_ORIGIN = (process.env.NEXT_PUBLIC_PUBLIC_ORIGIN || "").repla
 export function publicUrl(path: string) {
   if (PUBLIC_ORIGIN) return `${PUBLIC_ORIGIN}${path}`;
   if (typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)/.test(window.location.hostname)) return `${window.location.origin}${path}`;
-  return `https://saya.ai${path}`;
+  return `https://standin.ai${path}`;
 }
 export function prettyUrl(url: string) { return url.replace(/^https?:\/\//, ""); }
 export const WS = process.env.NEXT_PUBLIC_WS_URL || API.replace(/^http/, "ws");
@@ -49,7 +49,7 @@ export async function api<T = any>(path: string, opts: RequestInit = {}): Promis
   const r = await fetch(API + path, { ...opts, headers });
   if (typeof window !== "undefined" && (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEBUG_PERF === "1")) {
     const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - started;
-    console.debug(`[saya-perf] api ${opts.method || "GET"} ${path} ${Math.round(elapsed)}ms status=${r.status}`);
+    console.debug(`[standin-perf] api ${opts.method || "GET"} ${path} ${Math.round(elapsed)}ms status=${r.status}`);
   }
   if (!r.ok) {
     const t = await r.text();
@@ -81,7 +81,7 @@ export type Persona = {
   call_max_minutes?: number; call_silence_seconds?: number;
 };
 
-export type AvatarStyle = "saya-01" | "saya-02" | "saya-03" | "saya-04" | "saya-05" | "saya-06" | "saya-07" | "saya-08" | "saya-09" | "saya-10" | "saya-11" | "saya-12" | "critters-01" | "critters-02" | "critters-03" | "critters-04" | "critters-05" | "critters-06" | "critters-07" | "critters-08" | "critters-09" | "critters-10" | "critters-11" | "critters-12";
+export type AvatarStyle = "standin-01" | "standin-02" | "standin-03" | "standin-04" | "standin-05" | "standin-06" | "standin-07" | "standin-08" | "standin-09" | "standin-10" | "standin-11" | "standin-12" | "critters-01" | "critters-02" | "critters-03" | "critters-04" | "critters-05" | "critters-06" | "critters-07" | "critters-08" | "critters-09" | "critters-10" | "critters-11" | "critters-12";
 
 export const ACCENTS: Record<string, { soft: string; deep: string }> = {
   lilac: { soft: "#d9cdf6", deep: "#8b74d6" },

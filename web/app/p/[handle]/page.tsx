@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowUpRight, Check, Clock, Translate as Languages, Microphone as Mic, PaperPlaneRight as Send, ChatCircle as MessageSquare, Waveform as AudioLines, Stop as Square, CalendarCheck, UserPlus, MagnifyingGlass as Search, SquaresFour, X } from "@phosphor-icons/react";
 import { api, API, connectWs, Persona, ACCENTS, encodeWav, token } from "@/lib/api";
-import { Backdrop, Logo, Pill, SayaLoader } from "@/components/ui";
+import { Backdrop, Logo, Pill, StandInLoader } from "@/components/ui";
 import { Orb } from "@/components/Orb";
 import { ProfileAvatar, profileAvatarUrl } from "@/components/ProfileAvatar";
 
@@ -17,8 +17,8 @@ const TOOL_LABEL: Record<string, [string, any, string]> = {
   check_availability: ["Checked calendar", Search, "sky"], book_meeting: ["Meeting booked", CalendarCheck, "mint"], capture_lead: ["Saved as lead", UserPlus, "butter"],
 };
 // Pipeline internals (provider fallbacks, stage timings) are for development only. A visitor
-// sees a product, not a debug readout. Set NEXT_PUBLIC_SAYA_DEBUG=1 to bring them back.
-const DEV = process.env.NEXT_PUBLIC_SAYA_DEBUG === "1";
+// sees a product, not a debug readout. Set NEXT_PUBLIC_STANDIN_DEBUG=1 to bring them back.
+const DEV = process.env.NEXT_PUBLIC_STANDIN_DEBUG === "1";
 // Asking in words is the honest switch: it is a real message the visitor sends, it shows up in
 // the transcript, and the model already answers in the caller's language.
 const LANG_CHOICES: [string, string, string][] = [
@@ -74,7 +74,7 @@ function SlotPicker({ slots, onConfirm, disabled = false }: { slots: BookingSlot
   const chosen = daySlots.find((slot) => slot.start === selected);
   return <div className="mt-2 rounded-2xl border border-rule bg-white/70 p-3">
     <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-mute">Choose a day</span><span className="text-[10.5px] text-ink-mute">{slots.length} times available</span></div>
-    <div className="saya-scrollbar flex gap-1.5 overflow-x-scroll pb-1 [touch-action:pan-x]">
+    <div className="standin-scrollbar flex gap-1.5 overflow-x-scroll pb-1 [touch-action:pan-x]">
       {days.map((item) => <button key={item.key} type="button" onClick={() => { setDay(item.key); setSelected(""); }} className={`shrink-0 rounded-xl border px-2.5 py-1.5 text-[11px] transition ${day === item.key ? "border-ink bg-ink text-canvas" : "border-rule bg-white text-ink-soft hover:bg-lilac"}`}>{item.label}</button>)}
     </div>
     <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -151,10 +151,10 @@ export default function PublicPersona() {
   const bookingSubmitLock = useRef(false);
   const skipConversationPersist = useRef(false);
 
-  useEffect(() => { api<Persona>(`/api/p/${handle}`).then((persona) => { setP(persona); if (persona.has_voice) setMode("voice"); }).catch(() => setErr("This Saya does not exist.")); }, [handle]);
+  useEffect(() => { api<Persona>(`/api/p/${handle}`).then((persona) => { setP(persona); if (persona.has_voice) setMode("voice"); }).catch(() => setErr("This StandIn does not exist.")); }, [handle]);
   useEffect(() => {
     if (!handle || typeof window === "undefined") return;
-    const key = `saya-public-conversation-v1:${handle}`;
+    const key = `standin-public-conversation-v1:${handle}`;
     skipConversationPersist.current = true;
     setCid(""); setMsgs([]); setBookingDraft(null);
     try {
@@ -171,14 +171,14 @@ export default function PublicPersona() {
     if (!handle || typeof window === "undefined") return;
     if (skipConversationPersist.current) { skipConversationPersist.current = false; return; }
     if (!cid && !msgs.length && !bookingDraft) return;
-    try { localStorage.setItem(`saya-public-conversation-v1:${handle}`, JSON.stringify({ conversationId: cid, messages: msgs, bookingDraft, savedAt: Date.now() } satisfies ConversationSnapshot)); } catch { /* a full or disabled storage must not interrupt chat */ }
+    try { localStorage.setItem(`standin-public-conversation-v1:${handle}`, JSON.stringify({ conversationId: cid, messages: msgs, bookingDraft, savedAt: Date.now() } satisfies ConversationSnapshot)); } catch { /* a full or disabled storage must not interrupt chat */ }
   }, [handle, cid, msgs, bookingDraft]);
   useEffect(() => { if (atBottom) end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy, atBottom]);
   useEffect(() => {
     let live = true;
     api(`/api/p/${handle}/top-questions?limit=5`)
       .then((data: any) => { if (live) setTopics((data?.questions || []).filter((q: any) => q?.text).map((q: any) => ({ text: q.text, asked_count: q.asked_count }))); })
-      .catch((error: any) => { if (DEV) console.warn("[saya] top-questions fell back to the persona's own questions:", error?.message || error); if (live) setTopics([]); });
+      .catch((error: any) => { if (DEV) console.warn("[standin] top-questions fell back to the persona's own questions:", error?.message || error); if (live) setTopics([]); });
     return () => { live = false; };
   }, [handle]);
   useEffect(() => { if (!busy) return; const id = setInterval(() => setTick((n) => n + 1), 500); return () => clearInterval(id); }, [busy]);
@@ -239,7 +239,7 @@ export default function PublicPersona() {
             // instruction to say so. The page does not read the wording: a prompt change would make a
             // phrase list stop matching, and nothing on screen would look wrong.
             const unanswered = event.unanswered === true;
-            setStatus(null); if (!event.takeover && unanswered) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools, Array.isArray(event.sources) ? event.sources : []); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } }));  }
+            setStatus(null); if (!event.takeover && unanswered) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools, Array.isArray(event.sources) ? event.sources : []); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("standin:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } }));  }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
       }
@@ -370,7 +370,7 @@ export default function PublicPersona() {
 
   function stopBarge() { barge.current?.stop(); barge.current = null; }
 
-  /** While Saya is speaking, listen for the visitor starting to talk. Speaking over it fades the
+  /** While StandIn is speaking, listen for the visitor starting to talk. Speaking over it fades the
    *  answer out and starts listening immediately. If the mic cannot be opened, nothing changes:
    *  the conversation stays turn-based, exactly as before. */
   async function startBargeIn() {
@@ -490,7 +490,7 @@ export default function PublicPersona() {
             if (DEV && e.fallback?.length) setNote(`Fallback: ${e.fallback.join(", ")}`);
             else if (DEV && mock) setNote("Demo voice (browser speech) until a voice provider key is set");
             const L = e.latency || {};
-            if (L.total_ms >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: L.total_ms, mode: "voice" } }));
+            if (L.total_ms >= 4500) window.dispatchEvent(new CustomEvent("standin:latency", { detail: { ms: L.total_ms, mode: "voice" } }));
             setLat({ stt_ms: L.stt_ms, llm_ms: L.first_token_ms ? L.first_token_ms - L.stt_ms : L.llm_ms, tts_ms: L.first_audio_ms && L.first_sentence_ms ? Math.max(0, L.first_audio_ms - Math.min(L.first_sentence_ms, L.filler_ms || 1e9)) : 0,
               total_ms: L.total_ms, client_ms: Math.round((firstAudio || performance.now()) - t0), first_audio_ms: Math.round((firstAudio || performance.now()) - t0) });
             reply = e.reply || reply;
@@ -526,7 +526,7 @@ export default function PublicPersona() {
   }
 
   if (err && !p) return <main className="grid min-h-screen place-items-center"><Backdrop /><div className="glass px-6 py-5 text-[13.5px] text-ink-soft">{err}</div></main>;
-  if (!p) return <main className="grid min-h-screen place-items-center"><Backdrop /><SayaLoader label="Finding this Saya" /></main>;
+  if (!p) return <main className="grid min-h-screen place-items-center"><Backdrop /><StandInLoader label="Finding this StandIn" /></main>;
 
   const first = p.name.split(" ")[0];
   const initials = p.name.split(" ").map((w) => w[0]).join("").slice(0, 2);
@@ -556,7 +556,7 @@ export default function PublicPersona() {
   else if (spoken.length > 1) knows.push(`the languages ${first} speaks`);
   const spokenList = spoken.length ? spoken.join(" · ") : "English · Hindi";
   // Questions a visitor can actually ask this persona. Their own FAQ first, then what the page
-  // already knows about them, so a Saya with no documents is never a blank box.
+  // already knows about them, so a StandIn with no documents is never a blank box.
   const askable = (p.faqs || []).map((faq) => faq.q).filter(Boolean).slice(0, 3);
   if (!askable.length) {
     if (p.headline || p.bio) askable.push("What do you work on?");
@@ -587,7 +587,7 @@ export default function PublicPersona() {
   }
   const modeContent = mode === "book" ? <BookPanel handle={handle} first={first} conversationId={cid} />
     : mode === "voice" ? (
-      <div data-lenis-prevent="true" className="saya-scrollbar flex min-h-0 flex-1 items-start overflow-y-auto overscroll-contain bg-paper-2/30 p-3 [touch-action:pan-y] md:p-5" onWheel={(event) => event.stopPropagation()}>
+      <div data-lenis-prevent="true" className="standin-scrollbar flex min-h-0 flex-1 items-start overflow-y-auto overscroll-contain bg-paper-2/30 p-3 [touch-action:pan-y] md:p-5" onWheel={(event) => event.stopPropagation()}>
         <div className="glass mx-auto flex w-full max-w-[760px] flex-col rounded-[30px] p-4 md:p-6">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-mute">Live voice</span>
@@ -597,7 +597,7 @@ export default function PublicPersona() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-2">
             <Orb size={136} state={orb} level={level} color={orbFill} deep={accent.deep} initials={initials} image={avatarImage || undefined} />
             <div className="text-center">
-              <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}'s Saya`, listening: "Listening", thinking: "Thinking", speaking: `${first}'s Saya is speaking` }[orb]}</div>
+              <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}'s StandIn`, listening: "Listening", thinking: "Thinking", speaking: `${first}'s StandIn is speaking` }[orb]}</div>
               <div className="mx-auto mt-1 max-w-[330px] text-[12.5px] leading-relaxed text-ink-soft">
                 {callActive.current ? "Speak naturally. Your turn is sent after a short pause." : `It answers as ${first}, in ${spokenList}.`}
               </div>
@@ -657,7 +657,7 @@ export default function PublicPersona() {
       </div>
     ) : (
       <>
-        <div data-lenis-prevent="true" className="saya-scrollbar relative min-h-0 flex-1 space-y-3 overflow-y-scroll overscroll-contain px-3 py-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}
+        <div data-lenis-prevent="true" className="standin-scrollbar relative min-h-0 flex-1 space-y-3 overflow-y-scroll overscroll-contain px-3 py-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}
           onScroll={(event) => { const el = event.currentTarget; setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80); }}>
           {msgs.length > 30 && !showAll && (
             <button onClick={() => setShowAll(true)} className="mx-auto block rounded-full border border-rule bg-white/80 px-3 py-1 text-[12px] text-ink-soft hover:text-ink">
@@ -668,7 +668,7 @@ export default function PublicPersona() {
               <div className="flex items-center gap-3">
                 <Orb size={56} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
                 <div className="min-w-0">
-                  <h2 className="display text-[27px] leading-[1.1]">Hi, I&rsquo;m {first}&rsquo;s Saya.</h2>
+                  <h2 className="display text-[27px] leading-[1.1]">Hi, I&rsquo;m {first}&rsquo;s StandIn.</h2>
                   <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">Ask about the work, the rates, or when there is time for a call.</p>
                 </div>
               </div>
@@ -753,7 +753,7 @@ export default function PublicPersona() {
             <Languages size={13} />
             <span className="hidden sm:inline">Answer in</span>
             <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
-              aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
+              aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language StandIn answers in"}
               className="max-w-[104px] rounded-full bg-transparent py-1 pr-1 text-[11.5px] text-ink-soft outline-none">
               <option value="">{lang ? "Any" : "any language"}</option>
               {[...LANG_CHOICES].sort((a, b) => { const own = (c: string) => ((p.languages || []).includes(c) || (p.languages || []).includes(`${c}-IN`) ? 0 : 1); return own(a[0]) - own(b[0]); }).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
@@ -773,7 +773,7 @@ export default function PublicPersona() {
           <span className="flex items-center gap-1.5">
             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(share); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* clipboard can be blocked */ } }}
               className="mr-2 hidden items-center gap-1 rounded-full border border-rule/70 bg-white/70 px-2.5 py-1 font-mono text-[11.5px] text-ink-soft transition hover:bg-white hover:text-ink sm:flex">
-              saya.ai/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
+              standin.ai/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
             </button>
             {[["linkedin", "LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url="], ["x", "X", "https://x.com/intent/post?url="], ["whatsapp", "WhatsApp", "https://wa.me/?text="]].map(([k, n, u]) => (
               <a key={k} aria-label={`Share on ${n}`} target="_blank" rel="noreferrer" href={u + encodeURIComponent(share)} className="hairline grid h-7 w-7 place-items-center rounded-full bg-white/80 hover:bg-white"><Image src={`/brands/${k}.svg`} alt="" width={13} height={13} /></a>
@@ -782,7 +782,7 @@ export default function PublicPersona() {
         </div>
       </div>
       <div className="reveal mx-auto grid w-[min(1320px,calc(100%-1.5rem))] gap-3 pt-3 lg:h-[calc(100dvh-3rem)] lg:min-h-0 lg:grid-cols-[296px_minmax(0,1fr)] lg:overflow-hidden">
-        <aside data-lenis-prevent="true" className="saya-scrollbar glass order-2 divide-y divide-rule overflow-hidden lg:order-1 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+        <aside data-lenis-prevent="true" className="standin-scrollbar glass order-2 divide-y divide-rule overflow-hidden lg:order-1 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
           <div className="p-5">
             <div className="flex items-center gap-3">
               {avatarImage
@@ -814,7 +814,7 @@ export default function PublicPersona() {
             ))}
           </div>}
           <div className="p-4">
-            <div className="eyebrow mb-2">What Saya knows</div>
+            <div className="eyebrow mb-2">What StandIn knows</div>
             <p className="text-[12.5px] leading-relaxed text-ink-soft">{knows.length ? <>Only what {first} put here: {knows.join(", ")}.</> : <>Only what {first} put here. There is not much on this page yet, so it will say so rather than guess.</>}</p>
             <div className="mt-3 space-y-1.5 text-[12px] leading-snug text-ink-mute">
               <p className="flex gap-1.5"><Check size={12} className="mt-0.5 shrink-0 text-ink-mute" />It says so when it does not know, instead of guessing.</p>
@@ -837,7 +837,7 @@ export default function PublicPersona() {
 
         <section className="glass order-1 hidden min-h-0 min-w-0 flex-col p-2 lg:order-2 lg:flex lg:h-full">
           <div className="flex items-center justify-between px-3 pb-2.5 pt-2">
-            <span className="text-[12.5px] text-ink-mute">{first}&rsquo;s Saya</span>
+            <span className="text-[12.5px] text-ink-mute">{first}&rsquo;s StandIn</span>
             <div className="flex items-center gap-2.5">
             <div className="clay-pressed flex p-0.5">
               {TABS.map(([m, label, I]) => (
@@ -872,7 +872,7 @@ export default function PublicPersona() {
             <div className="mx-auto flex max-w-[520px] items-center gap-2">
               <button type="button" onClick={() => { setMode("voice"); setMobileMode("voice"); }}
                 className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ink text-[13.5px] font-medium text-canvas active:scale-[.99]">
-                <AudioLines size={15} />Talk to {first}&rsquo;s Saya
+                <AudioLines size={15} />Talk to {first}&rsquo;s StandIn
               </button>
               <button type="button" onClick={() => { setMode("chat"); setMobileMode("chat"); }}
                 className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white/80 px-4 text-[13px] font-medium text-ink"><MessageSquare size={14} />Chat</button>
@@ -907,7 +907,7 @@ export default function PublicPersona() {
         <AnimatePresence>
           {mobileMode && <motion.div role="dialog" aria-modal="true" aria-labelledby="mobile-mode-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex min-h-0 flex-col bg-canvas">
             <div className="flex shrink-0 items-center justify-between border-b border-rule px-4 pb-3 pt-[calc(.75rem+env(safe-area-inset-top))]">
-              <div><p className="text-[12px] text-ink-mute">{first}&rsquo;s Saya</p><h2 id="mobile-mode-title" className="text-[15px] font-medium">{mobileMode === "chat" ? "Chat" : mobileMode === "voice" ? "Talk" : "Book a time"}</h2></div>
+              <div><p className="text-[12px] text-ink-mute">{first}&rsquo;s StandIn</p><h2 id="mobile-mode-title" className="text-[15px] font-medium">{mobileMode === "chat" ? "Chat" : mobileMode === "voice" ? "Talk" : "Book a time"}</h2></div>
               <button ref={mobileClose} type="button" aria-label="Close experience" onClick={() => setMobileMode(null)} className="grid h-9 w-9 place-items-center rounded-full border border-rule bg-white/70 text-ink-soft"><X size={17} /></button>
             </div>
             <div className="flex min-h-0 flex-1 flex-col">{modeContent}</div>
@@ -934,16 +934,16 @@ const icsStamp = (date: Date) => date.toISOString().replace(/[-:]/g, "").replace
 function calendarFile({ start, minutes, name, email, topic }: { start: string; minutes: number; name: string; email: string; topic: string }) {
   const from = slotInstant(start);
   const to = new Date(from.getTime() + minutes * 60000);
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Saya//booking//EN", "BEGIN:VEVENT",
-    `UID:${icsStamp(from)}-${Math.random().toString(36).slice(2, 8)}@saya.ai`,
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//StandIn//booking//EN", "BEGIN:VEVENT",
+    `UID:${icsStamp(from)}-${Math.random().toString(36).slice(2, 8)}@standin.ai`,
     `DTSTAMP:${icsStamp(new Date())}`, `DTSTART:${icsStamp(from)}`, `DTEND:${icsStamp(to)}`,
     `SUMMARY:${topic || `Call with ${name}`}`.replace(/\n/g, " "),
-    `DESCRIPTION:Booked through ${name}'s Saya.`.replace(/\n/g, " "),
+    `DESCRIPTION:Booked through ${name}'s StandIn.`.replace(/\n/g, " "),
     `ATTENDEE;CN=${name}:mailto:${email}`, "END:VEVENT", "END:VCALENDAR"];
   return new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
 }
 function BookPanel({ handle, first, conversationId }: { handle: string; first: string; conversationId: string }) {
-  const cacheKey = `saya-slots-${handle}`;
+  const cacheKey = `standin-slots-${handle}`;
   const [data, setData] = useState<{ minutes: number; slots: Slot[] } | null>(() => {
     if (typeof window === "undefined") return null;
     try { return JSON.parse(sessionStorage.getItem(cacheKey) || "null"); } catch { return null; }
@@ -966,7 +966,7 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
   if (state.done) {
     const from = pick ? slotInstant(pick) : null;
     return (
-    <div data-lenis-prevent="true" className="saya-scrollbar flex flex-1 items-start overflow-y-auto p-4">
+    <div data-lenis-prevent="true" className="standin-scrollbar flex flex-1 items-start overflow-y-auto p-4">
       <div className="w-full max-w-[400px]">
         <div className="flex items-center gap-2.5">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-mint text-mint-deep"><Check size={16} weight="bold" /></span>
@@ -982,16 +982,16 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
             <dd className="max-w-[62%] text-right font-medium">{first}{f.email && <span className="block truncate text-[11.5px] font-normal text-ink-mute">{f.email}</span>}</dd></div>
         </dl>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <a download="saya-call.ics" href={from ? URL.createObjectURL(calendarFile({ start: pick, minutes: data.minutes, name: f.name || "Guest", email: f.email, topic: f.topic })) : undefined}
+          <a download="standin-call.ics" href={from ? URL.createObjectURL(calendarFile({ start: pick, minutes: data.minutes, name: f.name || "Guest", email: f.email, topic: f.topic })) : undefined}
             className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><CalendarCheck size={13} />Add to calendar</a>
           <button type="button" onClick={() => setState({})} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium">Book another time</button>
         </div>
-        <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">If that time stops working, ask {first}&rsquo;s Saya in the chat and it will find another one. Keep the calendar file and you always have the details.</p>
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">If that time stops working, ask {first}&rsquo;s StandIn in the chat and it will find another one. Keep the calendar file and you always have the details.</p>
       </div>
     </div>);
   }
   return (
-    <div data-lenis-prevent="true" className="saya-scrollbar relative grid min-h-0 flex-1 gap-4 overflow-y-scroll overscroll-contain p-4 md:grid-cols-[minmax(0,1fr)_260px] [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+    <div data-lenis-prevent="true" className="standin-scrollbar relative grid min-h-0 flex-1 gap-4 overflow-y-scroll overscroll-contain p-4 md:grid-cols-[minmax(0,1fr)_260px] [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
       {loading && <div className="pointer-events-none absolute right-4 top-3 z-10 rounded-full border border-rule bg-white/85 px-2.5 py-1 text-[11px] text-ink-mute">Updating times…</div>}
       <div>
         <div className="flex items-baseline justify-between"><h3 className="text-[15px] font-medium">Pick a time</h3><span className="flex items-center gap-1 text-[12px] text-ink-mute"><Clock size={12} />{data.minutes} min · {visitorZone().split("/").pop()?.replace(/_/g, " ")}</span></div>

@@ -216,7 +216,7 @@ def test_google_login_redirect(monkeypatch):
     assert loc.startswith("https://accounts.google.com/o/oauth2/v2/auth?") and "client_id=cid.apps" in loc
     assert "access_type=offline" in loc and "prompt=consent+select_account" in loc and "state=" in loc
     assert "calendar.readonly" in loc
-    assert "saya_oauth_state=" in r.headers["set-cookie"]
+    assert "standin_oauth_state=" in r.headers["set-cookie"]
     auth_only = _client().get("/api/auth/google/login?auth_only=1", follow_redirects=False)
     assert "calendar.readonly" not in auth_only.headers["location"]
 

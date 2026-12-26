@@ -6,28 +6,28 @@ import clsx from "clsx";
 import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen } from "@phosphor-icons/react";
 import { api, API } from "@/lib/api";
 import { useOwner } from "@/lib/useOwner";
-import { Backdrop, Mark, SayaLoader } from "@/components/ui";
+import { Backdrop, Mark, StandInLoader } from "@/components/ui";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { StudioCtx, useToasts, useOverview } from "./ctx";
 
 const NAV = [
-  { href: "/studio", label: "Overview", I: SquaresFour, group: "Your Saya" },
-  { href: "/studio/persona", label: "Persona", I: UserCircle, group: "Your Saya" },
-  { href: "/studio/voice", label: "Voice", I: Waveform, group: "Your Saya" },
-  { href: "/studio/availability", label: "Availability", I: CalendarBlank, group: "Your Saya" },
-  { href: "/studio/knowledge", label: "Knowledge", I: BookOpen, group: "Your Saya" },
+  { href: "/studio", label: "Overview", I: SquaresFour, group: "Your StandIn" },
+  { href: "/studio/persona", label: "Persona", I: UserCircle, group: "Your StandIn" },
+  { href: "/studio/voice", label: "Voice", I: Waveform, group: "Your StandIn" },
+  { href: "/studio/availability", label: "Availability", I: CalendarBlank, group: "Your StandIn" },
+  { href: "/studio/knowledge", label: "Knowledge", I: BookOpen, group: "Your StandIn" },
   { href: "/studio/bookings", label: "Bookings", I: CalendarCheck, group: "Visitors" },
   { href: "/studio/leads", label: "Leads", I: Users, group: "Visitors" },
   { href: "/studio/conversations", label: "Conversations", I: ChatCircle, group: "Visitors" },
   { href: "/studio/settings", label: "Settings", I: GearSix, group: "Account" },
 ];
-const GROUPS = ["Your Saya", "Visitors", "Account"];
+const GROUPS = ["Your StandIn", "Visitors", "Account"];
 const MOBILE = ["/studio", "/studio/conversations", "/studio/bookings", "/studio/persona", "/studio/settings"];
 
 const CAL_MSG: Record<string, string> = {
   revoked: "Google Calendar access was revoked or expired. Bookings use the demo calendar until you reconnect.",
   api_disabled: "The Google Calendar API is turned off for this app's Google project. Bookings use the demo calendar for now.",
-  needs_reconnect: "Calendar access was not granted. Reconnect and allow calendar access so Saya can see your free times.",
+  needs_reconnect: "Calendar access was not granted. Reconnect and allow calendar access so StandIn can see your free times.",
 };
 
 export default function StudioLayout({ children }: { children: ReactNode }) {
@@ -39,23 +39,23 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
   const [dirty, setDirty] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [calendarPrompt, setCalendarPrompt] = useState(false);
-  useEffect(() => { setCollapsed(localStorage.getItem("saya_sidebar") === "1"); }, []);
+  useEffect(() => { setCollapsed(localStorage.getItem("standin_sidebar") === "1"); }, []);
   useEffect(() => { if (loaded && !persona) r.replace("/onboarding"); }, [loaded, persona, r]);   // new users finish onboarding first
   const availabilityReady = Boolean(persona?.availability?.days?.length && persona?.availability?.start && persona?.availability?.end && persona.availability.start < persona.availability.end);
   useEffect(() => {
     if (!me?.id || !persona?.published || (me.calendar_status === "connected" && availabilityReady)) return;
-    const key = `saya-calendar-prompt-${me.id}`;
+    const key = `standin-calendar-prompt-${me.id}`;
     if (!localStorage.getItem(key)) setCalendarPrompt(true);
   }, [me?.id, me?.calendar_status, persona?.published, availabilityReady]);
 
   const guard = (e: React.MouseEvent) => { if (dirty && !confirm("You have unsaved changes. Leave without saving?")) e.preventDefault(); else setDirty(false); };
   const active = (h: string) => (h === "/studio" ? path === h : path.startsWith(h));
   async function logout() { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); localStorage.removeItem("proxy_token"); r.replace("/login"); }
-  function dismissCalendarPrompt() { if (me?.id) localStorage.setItem(`saya-calendar-prompt-${me.id}`, "1"); setCalendarPrompt(false); }
+  function dismissCalendarPrompt() { if (me?.id) localStorage.setItem(`standin-calendar-prompt-${me.id}`, "1"); setCalendarPrompt(false); }
   const st = me?.calendar_status;
   const initials = (persona?.name || me?.name || me?.email || "S").split(/[\s@.]+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
 
-  if (!me || !loaded || !persona) return <main className="grid min-h-screen place-items-center text-[13px] text-ink-mute"><Backdrop /><SayaLoader label="Loading your studio" /></main>;
+  if (!me || !loaded || !persona) return <main className="grid min-h-screen place-items-center text-[13px] text-ink-mute"><Backdrop /><StandInLoader label="Loading your studio" /></main>;
 
   return (
     <StudioCtx.Provider value={{ me, setMe, reloadMe, persona, reload, ov, loadOv, toast, dirty, setDirty }}>
@@ -63,8 +63,8 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen text-[14px]">
         <aside className={clsx("glass sticky top-0 hidden h-screen shrink-0 flex-col border-r border-rule p-2 md:flex", collapsed ? "w-[56px]" : "w-[200px]")} style={{ borderRadius: 0 }}>
           <div className="flex h-10 items-center justify-between px-1.5">
-            {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">Saya</span></Link>}
-            <button aria-label="Toggle sidebar" onClick={() => { setCollapsed(!collapsed); localStorage.setItem("saya_sidebar", collapsed ? "0" : "1"); }} className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-white/70"><SidebarSimple size={17} /></button>
+            {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">StandIn</span></Link>}
+            <button aria-label="Toggle sidebar" onClick={() => { setCollapsed(!collapsed); localStorage.setItem("standin_sidebar", collapsed ? "0" : "1"); }} className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-white/70"><SidebarSimple size={17} /></button>
           </div>
           <nav className="mt-2 flex flex-1 flex-col gap-0.5">
             {GROUPS.map((group, index) => (

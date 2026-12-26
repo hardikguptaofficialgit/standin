@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $Project = if ($env:GOOGLE_CLOUD_PROJECT) { $env:GOOGLE_CLOUD_PROJECT } else { 'ultimate-rig-513313-j5' }
 $Region = if ($env:CLOUD_RUN_REGION) { $env:CLOUD_RUN_REGION } else { 'asia-south1' }
-$Repository = if ($env:ARTIFACT_REPOSITORY) { $env:ARTIFACT_REPOSITORY } else { 'saya' }
-$Service = if ($env:CLOUD_RUN_SERVICE) { $env:CLOUD_RUN_SERVICE } else { 'saya-api' }
+$Repository = if ($env:ARTIFACT_REPOSITORY) { $env:ARTIFACT_REPOSITORY } else { 'standin' }
+$Service = if ($env:CLOUD_RUN_SERVICE) { $env:CLOUD_RUN_SERVICE } else { 'standin-api' }
 $Image = "$Region-docker.pkg.dev/$Project/$Repository/$Service`:latest"
 $RuntimeServiceAccount = if ($env:CLOUD_RUN_SERVICE_ACCOUNT) { $env:CLOUD_RUN_SERVICE_ACCOUNT } else { "$Service@$Project.iam.gserviceaccount.com" }
 
@@ -27,10 +27,10 @@ $R2Region = if ($env:R2_REGION) { $env:R2_REGION } else { 'auto' }
 
 $NormalizedWebOrigin = $WebOrigin.TrimEnd('/')
 $NormalizedCorsOrigins = @($CorsOrigins.Split(',') | ForEach-Object { $_.Trim().TrimEnd('/') } | Where-Object { $_ })
-if ($NormalizedWebOrigin -ne 'https://saya.example.app') {
-    throw 'WEB_ORIGIN must be https://saya.example.app.'
+if ($NormalizedWebOrigin -ne 'https://standin.example.app') {
+    throw 'WEB_ORIGIN must be https://standin.example.app.'
 }
-foreach ($RequiredOrigin in @('https://saya.example.app', 'http://localhost:3100')) {
+foreach ($RequiredOrigin in @('https://standin.example.app', 'http://localhost:3100')) {
     if ($NormalizedCorsOrigins -notcontains $RequiredOrigin) {
         throw "CORS_ORIGINS must include $RequiredOrigin."
     }
@@ -49,8 +49,8 @@ try {
 }
 
 # Use a custom delimiter because CORS_ORIGINS is itself comma-separated.
-$RuntimeEnvVars = "^|^PORT=8080|ALLOW_DEV_LOGIN=0|DB_POOL_SIZE=2|DB_MAX_OVERFLOW=2|UPLOAD_DIR=/tmp/saya-uploads|GOOGLE_CLIENT_ID=$GoogleClientId|GOOGLE_REDIRECT_URI=$GoogleRedirectUri|WEB_ORIGIN=$WebOrigin|CORS_ORIGINS=$CorsOrigins|GNANI_BASE_URL=https://api.vachana.ai|GNANI_TTS_MODEL=timbre-v3.0|GNANI_DEFAULT_VOICE=Shivani|NVIDIA_MODEL=openai/gpt-oss-20b|META_MODEL=muse-spark-1.3|GROQ_MODEL=openai/gpt-oss-120b|OPENROUTER_MODEL=openai/gpt-4o-mini|R2_ACCOUNT_ID=$R2AccountId|R2_BUCKET_NAME=$R2BucketName|R2_ENDPOINT=$R2Endpoint|R2_REGION=$R2Region|EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2|RAG_MIN_SCORE=0.27|VECTOR_STORE=sql|RATE_LIMIT_PER_MIN=30|MAX_AUDIO_BYTES=8388608|MAX_IMAGE_BYTES=3145728|MAX_DOC_BYTES=10485760|MAX_TEXT_CHARS=1500|SESSION_DAYS=30"
-$SecretRefs = 'DATABASE_URL=saya-database-url:latest,GOOGLE_CLIENT_SECRET=saya-google-client-secret:latest,GNANI_API_KEY=saya-gnani-api-key:latest,META_API_KEY=saya-meta-api-key:latest,NVIDIA_API_KEY=saya-nvidia-api-key:latest,GROQ_API_KEY=saya-groq-api-key:latest,OPENROUTER_API_KEY=saya-openrouter-api-key:latest,R2_ACCESS_KEY_ID=saya-r2-access-key-id:latest,R2_SECRET_ACCESS_KEY=saya-r2-secret-access-key:latest'
+$RuntimeEnvVars = "^|^PORT=8080|ALLOW_DEV_LOGIN=0|DB_POOL_SIZE=2|DB_MAX_OVERFLOW=2|UPLOAD_DIR=/tmp/standin-uploads|GOOGLE_CLIENT_ID=$GoogleClientId|GOOGLE_REDIRECT_URI=$GoogleRedirectUri|WEB_ORIGIN=$WebOrigin|CORS_ORIGINS=$CorsOrigins|GNANI_BASE_URL=https://api.vachana.ai|GNANI_TTS_MODEL=timbre-v3.0|GNANI_DEFAULT_VOICE=Shivani|NVIDIA_MODEL=openai/gpt-oss-20b|META_MODEL=muse-spark-1.3|GROQ_MODEL=openai/gpt-oss-120b|OPENROUTER_MODEL=openai/gpt-4o-mini|R2_ACCOUNT_ID=$R2AccountId|R2_BUCKET_NAME=$R2BucketName|R2_ENDPOINT=$R2Endpoint|R2_REGION=$R2Region|EMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2|RAG_MIN_SCORE=0.27|VECTOR_STORE=sql|RATE_LIMIT_PER_MIN=30|MAX_AUDIO_BYTES=8388608|MAX_IMAGE_BYTES=3145728|MAX_DOC_BYTES=10485760|MAX_TEXT_CHARS=1500|SESSION_DAYS=30"
+$SecretRefs = 'DATABASE_URL=standin-database-url:latest,GOOGLE_CLIENT_SECRET=standin-google-client-secret:latest,GNANI_API_KEY=standin-gnani-api-key:latest,META_API_KEY=standin-meta-api-key:latest,NVIDIA_API_KEY=standin-nvidia-api-key:latest,GROQ_API_KEY=standin-groq-api-key:latest,OPENROUTER_API_KEY=standin-openrouter-api-key:latest,R2_ACCESS_KEY_ID=standin-r2-access-key-id:latest,R2_SECRET_ACCESS_KEY=standin-r2-secret-access-key:latest'
 
 # Explicit operator action; this does not enable APIs, create secrets, or deploy implicitly.
 gcloud builds submit . --project $Project --region $Region --tag $Image

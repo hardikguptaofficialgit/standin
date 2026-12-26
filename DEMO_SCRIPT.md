@@ -1,17 +1,17 @@
-# Saya: the 60-second demo
+# StandIn: the 60-second demo
 
 Record at 1440x900 with screen and microphone audio. Every number here was measured on the
 demo machine; see the latency table in [`README.md`](README.md).
 
 | Time | On screen | Voiceover / action |
 |---|---|---|
-| 0:00-0:06 | Landing page | "Freelancers miss calls. Saya picks up for you, in any Indian language." |
+| 0:00-0:06 | Landing page | "Freelancers miss calls. StandIn picks up for you, in any Indian language." |
 | 0:06-0:14 | Studio: persona, rates, Availability | "I give it my bio, rates, documents and working hours. It answers only from what I gave it." |
 | 0:14-0:30 | `/p/hardik`, Talk tab: "Bhai, kya Hardik is week ek quick call ke liye free hai? Thursday shaam ko slot hai kya?" | Filler line at about 0.9 s, real answer at about 2.5 s, in Hinglish, with real open slots. Point at the First audio pill. |
 | 0:30-0:42 | Same page, Tamil: "வணக்கம், ஹார்திக் இந்த வாரம் ஒரு சிறிய அழைப்புக்கு நேரம் இருக்கிறதா?" | Saaras detects Tamil, 105B replies in Tamil. "No language picker. It follows the caller." |
 | 0:42-0:50 | Chat: "Book Thursday 10:45", then the confirmation | "It books into my calendar and captures the lead." |
 | 0:50-0:57 | Studio: conversations, leads, bookings, takeover toggle | "I see every conversation and can take over any time." |
-| 0:57-1:00 | Logo and URL | "Saya. Your voice, always on. Built on Sarvam." |
+| 0:57-1:00 | Logo and URL | "StandIn. Your voice, always on. Built on Sarvam." |
 
 ## Before recording, the two-minute microphone check
 
@@ -47,7 +47,7 @@ in that list comes back bad, fix it before rehearsing rather than on camera.
 
 ## Fallbacks, said out loud rather than hidden
 
-- Voice cloning is beta. If it is unavailable, the Saya speaks in a stock Bulbul voice and the
+- Voice cloning is beta. If it is unavailable, the StandIn speaks in a stock Bulbul voice and the
   response says `voice.cloned: false`. Say so first: "cloning is beta and the account is on a
   stock voice today; the profile and the booking are the same either way."
 - If a turn is slow, the Talk tab shows Hear / Think / Speak timings, so say the timing out

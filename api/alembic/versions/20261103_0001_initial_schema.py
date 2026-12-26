@@ -1,4 +1,4 @@
-"""Baseline schema matching the existing Saya database.
+"""Baseline schema matching the existing StandIn database.
 
 Revision ID: 20261103_0001
 Revises:

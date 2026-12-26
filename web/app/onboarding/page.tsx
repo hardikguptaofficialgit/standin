@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Camera, Check, Copy, FileText, Link as Link2, CircleNotch as Loader2, Plus, Trash as Trash2, UploadSimple as Upload, WarningCircle, X, ArrowSquareOut as ExternalLink } from "@phosphor-icons/react";
 import clsx from "clsx";
 import { api, API, Persona, token } from "@/lib/api";
-import { Logo, Backdrop, SayaLoader } from "@/components/ui";
+import { Logo, Backdrop, StandInLoader } from "@/components/ui";
 import { Orb } from "@/components/Orb";
 import { VoiceCloner } from "@/components/VoiceCloner";
 import { AiImport } from "@/components/AiImport";
@@ -24,7 +24,7 @@ const TONES = ["Warm and concise", "Friendly and casual", "Crisp and professiona
 const ROLE_OPTIONS = ["Designer", "Founder", "Engineer", "Creator", "Consultant", "Developer", "Artist", "Researcher", "Other"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DEFAULT_AVAIL = { days: [0, 1, 2, 3, 4], start: "10:00", end: "18:00", duration: 30, buffer: 15, notice: 12 };
-const AVATAR_DB = "saya-onboarding";
+const AVATAR_DB = "standin-onboarding";
 
 function storeAvatar(file?: File | null): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -55,7 +55,7 @@ function loadAvatar(): Promise<File | null> {
 }
 
 type Draft = Omit<Persona, "id" | "has_voice"> & { id?: string; has_voice?: boolean; languages: string[]; availability: any; published?: boolean; onboarding_step?: number };
-const empty = (name = ""): Draft => ({ handle: "", name, headline: "", bio: "", rates: "", faqs: [], links: [], tone: TONES[0], accent: "lilac", avatar_seed: "saya-01", languages: ["en", "hinglish"], availability: DEFAULT_AVAIL });
+const empty = (name = ""): Draft => ({ handle: "", name, headline: "", bio: "", rates: "", faqs: [], links: [], tone: TONES[0], accent: "lilac", avatar_seed: "standin-01", languages: ["en", "hinglish"], availability: DEFAULT_AVAIL });
 
 const input = "field clay-pressed text-ink placeholder:text-ink-mute/70";
 
@@ -119,7 +119,7 @@ function OnboardingInner() {
   const [saved, setSaved] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>("saya-01");
+  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>("standin-01");
   const [availState, setAvailState] = useState<"idle" | "checking" | "available" | "taken" | "error">("idle");
   const [notice, setNotice] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
   const stageStartedAt = useRef(Date.now());
@@ -139,7 +139,7 @@ function OnboardingInner() {
     setSaveError("");
   };
 
-  useEffect(() => { loadAvatar().then((file) => { if (file) setAvatarFile(file); }); const savedStyle = localStorage.getItem("saya-onboarding-avatar-style") as AvatarStyle | null; if (savedStyle) { setAvatarStyle(savedStyle); set({ avatar_seed: savedStyle }); } }, []);
+  useEffect(() => { loadAvatar().then((file) => { if (file) setAvatarFile(file); }); const savedStyle = localStorage.getItem("standin-onboarding-avatar-style") as AvatarStyle | null; if (savedStyle) { setAvatarStyle(savedStyle); set({ avatar_seed: savedStyle }); } }, []);
 
   // Local-first: load from localStorage; if signed in, merge API persona
   useEffect(() => {
@@ -152,7 +152,7 @@ function OnboardingInner() {
       Promise.all([api("/api/me"), api("/api/me/personas")])
         .then(([owner, ps]: [any, any[]]) => {
           // Older onboarding builds silently created this placeholder identity.
-          if (/^creator_\d+@saya\.app$/i.test(owner.email || "")) {
+          if (/^creator_\d+@standin\.app$/i.test(owner.email || "")) {
             localStorage.removeItem("proxy_token");
             if (local) {
               setD({ ...local, handle: claim || local.handle });
@@ -191,7 +191,7 @@ function OnboardingInner() {
   // Persist draft locally when there's no API id yet
   useEffect(() => { if (loaded && !d.id) localStorage.setItem("proxy_draft", JSON.stringify(d)); }, [d, loaded]);
   useEffect(() => {
-    if (stage > 0 && process.env.NODE_ENV !== "production") console.debug(`[saya-perf] onboarding stage=${stage} duration_ms=${Date.now() - stageStartedAt.current}`);
+    if (stage > 0 && process.env.NODE_ENV !== "production") console.debug(`[standin-perf] onboarding stage=${stage} duration_ms=${Date.now() - stageStartedAt.current}`);
     stageStartedAt.current = Date.now();
   }, [stage]);
 
@@ -215,7 +215,7 @@ function OnboardingInner() {
     }
     if (i === 1 && !d.name.trim()) e.name = "Add your name.";
     if (i === 2 && (!d.headline.trim() || d.headline === "Other")) e.headline = "Add your custom role.";
-    if (i === 3 && d.bio.trim().length < 40) e.bio = "Write at least a couple of sentences so Saya has something to go on.";
+    if (i === 3 && d.bio.trim().length < 40) e.bio = "Write at least a couple of sentences so StandIn has something to go on.";
     if (i === 4 && !d.languages.length) e.languages = "Pick at least one language.";
     if (i === 6) d.links.forEach((l, k) => { if (l.url && !/^https?:\/\//.test(l.url)) e["link" + k] = "Links should start with https://"; });
     if (i === 9 && (!d.availability.days.length || d.availability.start >= d.availability.end)) e.avail = "Choose at least one day and an end time after the start time.";
@@ -231,7 +231,7 @@ function OnboardingInner() {
       const body = {
         ...d,
         handle,
-        name: d.name?.trim() || "My Saya",
+        name: d.name?.trim() || "My StandIn",
         faqs: d.faqs.filter((f: any) => f.q.trim()),
         links: d.links.filter((l: any) => l.url.trim()),
         onboarding_step: LEGACY_STEP_FOR_STAGE[stage],
@@ -313,8 +313,8 @@ function OnboardingInner() {
   const go = (i: number) => { setErrs({}); setDir(i > stage ? 1 : -1); setStage(i); };
 
   const viewByStage: Record<number, React.ReactNode> = {
-    0: <div className="space-y-7"><HandleStep d={d} set={set} avail={avail} availState={availState} errs={errs} /><SubstepDivider label="Your profile" /><ProfilePhotoStep d={d} set={set} errs={errs} avatarFile={avatarFile} setAvatarFile={setAvatarFile} avatarStyle={avatarStyle} setAvatarStyle={(style: AvatarStyle) => { setAvatarStyle(style); set({ avatar_seed: style }); localStorage.setItem("saya-onboarding-avatar-style", style); }} /><SubstepDivider label="About you" /><RoleStep d={d} set={set} errs={errs} /></div>,
-    1: <div className="space-y-7"><BioStep d={d} set={set} errs={errs} /><SubstepDivider label="Your Saya" /><LanguagesStep d={d} set={set} errs={errs} /></div>,
+    0: <div className="space-y-7"><HandleStep d={d} set={set} avail={avail} availState={availState} errs={errs} /><SubstepDivider label="Your profile" /><ProfilePhotoStep d={d} set={set} errs={errs} avatarFile={avatarFile} setAvatarFile={setAvatarFile} avatarStyle={avatarStyle} setAvatarStyle={(style: AvatarStyle) => { setAvatarStyle(style); set({ avatar_seed: style }); localStorage.setItem("standin-onboarding-avatar-style", style); }} /><SubstepDivider label="About you" /><RoleStep d={d} set={set} errs={errs} /></div>,
+    1: <div className="space-y-7"><BioStep d={d} set={set} errs={errs} /><SubstepDivider label="Your StandIn" /><LanguagesStep d={d} set={set} errs={errs} /></div>,
     2: <div className="space-y-7"><ToneStep d={d} set={set} /><SubstepDivider label="Knowledge" /><KnowledgeStep d={d} set={set} errs={errs} ensurePersona={ensurePersona} /></div>,
     3: <div className="space-y-8"><VoiceStep d={d} set={set} ensurePersona={ensurePersona} /></div>,
     4: <PublishStep d={d} publish={async () => { if (await persist(4, { published: true })) set({ published: true }); }} saving={saving} />,
@@ -335,11 +335,11 @@ function OnboardingInner() {
         </header>
       </div>
       <div className="mx-auto w-[min(860px,calc(100%-2rem))] pb-16 pt-8">
-        <p className="eyebrow mb-3 text-center">Set up your Saya</p><Progress step={stage} max={max} go={go} />
+        <p className="eyebrow mb-3 text-center">Set up your StandIn</p><Progress step={stage} max={max} go={go} />
         <div className="clay relative mt-6 overflow-hidden p-6 md:p-10">
-          {!loaded ? <SayaLoader label="Loading your setup" compact /> : !token() ? (
+          {!loaded ? <StandInLoader label="Loading your setup" compact /> : !token() ? (
             <div className="mx-auto max-w-[420px] text-center py-6">
-              <Head k="Get Started" t="Create your Saya" d="Sign in with Google to set up your Saya, personalize your knowledge, and sync your calendar." />
+              <Head k="Get Started" t="Create your StandIn" d="Sign in with Google to set up your StandIn, personalize your knowledge, and sync your calendar." />
               <div className="glass mt-6 p-6 text-left">
                 <a
                   href={`${API}/api/auth/google/login?${new URLSearchParams({ next: "/onboarding", handle: d.handle || "", calendar: "1" }).toString()}`}
@@ -392,10 +392,10 @@ function SubstepDivider({ label }: { label: string }) {
 function HandleStep({ d, set, avail, availState, errs }: any) {
   return (
     <div>
-      <Head k="Your link" t="Claim your handle" d="This is the link people will use to talk to your Saya. Keep it short and easy to say." />
+      <Head k="Your link" t="Claim your handle" d="This is the link people will use to talk to your StandIn. Keep it short and easy to say." />
       <Label t="Handle" err={errs.handle}>
         <div className={clsx("clay-pressed flex items-center px-4", errs.handle && "border border-peach-deep/50")}>
-          <span className="text-ink-mute">saya.ai/</span>
+          <span className="text-ink-mute">standin.ai/</span>
           <input autoFocus disabled={!!d.id} aria-invalid={!!errs.handle} value={d.handle} onChange={(e) => set({ handle: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
             placeholder="yourname" className="min-w-0 flex-1 bg-transparent py-2 text-[14px] font-medium outline-none placeholder:text-ink-mute/70" />
           {d.id ? <span className="text-xs text-ink-mute">locked</span> : availState === "checking" ? <span className="flex items-center gap-1 text-xs text-ink-mute"><Loader2 size={13} className="animate-spin" />Checking</span> : avail === true ? <span className="flex items-center gap-1 text-xs text-mint-deep"><Check size={13} />Available</span> : avail === false ? <span className="flex items-center gap-1 text-xs text-peach-deep"><X size={13} />Taken</span> : availState === "error" ? <span className="text-xs text-peach-deep">Try again</span> : null}
@@ -420,7 +420,7 @@ function ProfilePhotoStep({ d, set, errs, avatarFile, setAvatarFile, avatarStyle
       <Label t="Your name" err={errs.name}><input aria-invalid={!!errs.name} className={clsx(input, errs.name && "border-peach-deep/50")} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Your name" /></Label>
       <div className="glass mt-6 flex flex-col items-center gap-4 p-5 text-center sm:flex-row sm:text-left">
         <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border border-rule bg-lilac text-xl font-medium text-ink shadow-sm ring-4 ring-white/70">
-          {preview ? <img src={preview} alt="Profile preview" className="h-full w-full object-cover" /> : <ProfileAvatar seed={d.name || d.handle || "Saya"} image={d.avatar_url ? `${API}${d.avatar_url}` : undefined} style={avatarStyle} size={80} alt="Profile preview" />}
+          {preview ? <img src={preview} alt="Profile preview" className="h-full w-full object-cover" /> : <ProfileAvatar seed={d.name || d.handle || "StandIn"} image={d.avatar_url ? `${API}${d.avatar_url}` : undefined} style={avatarStyle} size={80} alt="Profile preview" />}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">Profile photo <span className="font-normal text-ink-mute">· optional</span></p>
@@ -429,7 +429,7 @@ function ProfilePhotoStep({ d, set, errs, avatarFile, setAvatarFile, avatarStyle
             <Camera size={15} />{avatarFile || d.avatar_url ? "Change photo" : "Choose photo"}
           </label>
           {avatarFile && <p className="mt-2 truncate text-xs text-ink-mute">Selected: {avatarFile.name}</p>}
-          {!avatarFile && !d.avatar_url && <div className="mt-3"><p className="mb-2 text-[11px] text-ink-mute">Choose your avatar</p><AvatarPickerModal seed={d.name || d.handle || "Saya"} value={avatarStyle} onChange={setAvatarStyle} /></div>}
+          {!avatarFile && !d.avatar_url && <div className="mt-3"><p className="mb-2 text-[11px] text-ink-mute">Choose your avatar</p><AvatarPickerModal seed={d.name || d.handle || "StandIn"} value={avatarStyle} onChange={setAvatarStyle} /></div>}
           <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => {
             const f = e.target.files?.[0]; if (!f) return;
             if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { setPhotoError("Use a JPG, PNG, or WebP image."); e.target.value = ""; return; }
@@ -485,7 +485,7 @@ function LanguagesStep({ d, set, errs }: any) {
 }
 
 function ToneStep({ d, set }: any) {
-  return <div><Head k="Your Saya" t="Choose its conversation style" d="You can change this any time." /><div className="grid gap-2 sm:grid-cols-2">{TONES.map((t) => <button key={t} onClick={() => set({ tone: t })} className={clsx("rounded-2xl border px-4 py-4 text-left text-sm transition-colors", d.tone === t ? "border-ink bg-white text-ink" : "border-rule bg-white/50 text-ink-soft hover:bg-white")}>{t}{d.tone === t && <Check size={15} className="float-right" />}</button>)}</div></div>;
+  return <div><Head k="Your StandIn" t="Choose its conversation style" d="You can change this any time." /><div className="grid gap-2 sm:grid-cols-2">{TONES.map((t) => <button key={t} onClick={() => set({ tone: t })} className={clsx("rounded-2xl border px-4 py-4 text-left text-sm transition-colors", d.tone === t ? "border-ink bg-white text-ink" : "border-rule bg-white/50 text-ink-soft hover:bg-white")}>{t}{d.tone === t && <Check size={15} className="float-right" />}</button>)}</div></div>;
 }
 
 function KnowledgeStep({ d, set, errs, ensurePersona }: any) {
@@ -548,7 +548,7 @@ function KnowledgeStep({ d, set, errs, ensurePersona }: any) {
 
   return (
     <div>
-      <Head t="What should it know?" d="Saya only answers from what you add here. Anything else, it will say it does not know." />
+      <Head t="What should it know?" d="StandIn only answers from what you add here. Anything else, it will say it does not know." />
       <div className="glass mb-6 p-4" style={{ borderRadius: 18 }}>
         <AiImport pid={d.id} compact onApplied={(p, o) => set({ ...(o.bio ? { bio: p.bio } : {}), ...(o.tone ? { tone: p.tone } : {}), faqs: [...d.faqs.filter((f: any) => f.q.trim()), ...p.faqs], links: [...d.links.filter((l: any) => l.url.trim()), ...p.links.filter((l) => !d.links.some((existing: any) => existing.url === l.url))] })} />
       </div>
@@ -649,7 +649,7 @@ function VoiceStep({ d, set, ensurePersona }: any) {
   const script = scripts[sampleLanguage] || scripts.en;
   return (
     <div>
-      <Head k="Voice" t="Teach it your voice" d="Choose one of your selected languages, then read a short sample in that language. Saya uses one voice sample when speaking in all your selected languages." />
+      <Head k="Voice" t="Teach it your voice" d="Choose one of your selected languages, then read a short sample in that language. StandIn uses one voice sample when speaking in all your selected languages." />
       <div className="mx-auto mb-4 max-w-sm">
         <Label t="Sample language"><select className="field" value={sampleLanguage} onChange={(e) => setSampleLanguage(e.target.value)}>
           {selectedLanguages.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
@@ -664,7 +664,7 @@ function CalendarStep({ me }: any) {
   const isConnected = me?.calendar_status === "connected";
   return (
     <div>
-      <Head k="Calendar" t="Google Calendar Integration" d="Saya checks your busy slots and places confirmed bookings directly onto your calendar." />
+      <Head k="Calendar" t="Google Calendar Integration" d="StandIn checks your busy slots and places confirmed bookings directly onto your calendar." />
       <div className="glass flex flex-wrap items-center gap-5 p-6" style={{ borderRadius: 18 }}>
         <span className="clay-sm grid h-12 w-12 place-items-center bg-white"><Image src="/brands/google-calendar.svg" alt="Google Calendar" width={22} height={22} /></span>
         <div className="flex-1">
@@ -677,7 +677,7 @@ function CalendarStep({ me }: any) {
           <p className="text-sm text-ink-soft mt-1">
             {isConnected
               ? `Connected as ${me?.email}. Real busy slots are synced and bookings include a Google Meet link.`
-              : "Calendar permissions were skipped or disconnected. Saya will use your local availability rules, and you can connect Google Calendar anytime."}
+              : "Calendar permissions were skipped or disconnected. StandIn will use your local availability rules, and you can connect Google Calendar anytime."}
           </p>
         </div>
         {isConnected ? (
@@ -695,7 +695,7 @@ function CalendarStep({ me }: any) {
       </div>
       {!isConnected && (
         <p className="mt-4 text-xs text-ink-mute">
-          You can continue without connecting Google Calendar. Saya's built-in availability rules will manage your meeting slots.
+          You can continue without connecting Google Calendar. StandIn's built-in availability rules will manage your meeting slots.
         </p>
       )}
     </div>
@@ -707,7 +707,7 @@ function AvailabilityStep({ d, set, errs }: any) {
   const sel = "clay-pressed rounded-lg bg-white h-9 px-2.5 text-[13px] outline-none";
   return (
     <div>
-      <Head k="Availability" t="When can people book you?" d="Saya only offers times inside these rules, and skips anything already on your calendar." />
+      <Head k="Availability" t="When can people book you?" d="StandIn only offers times inside these rules, and skips anything already on your calendar." />
       <Label t="Days"><div className="flex flex-wrap gap-2">{DAYS.map((x, i) => <Chip key={x} on={a.days.includes(i)} onClick={() => up({ days: a.days.includes(i) ? a.days.filter((y: number) => y !== i) : [...a.days, i].sort() })}>{x}</Chip>)}</div></Label>
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
         <Label t="Hours"><div className="flex items-center gap-2"><input type="time" className={sel} value={a.start} onChange={(e) => up({ start: e.target.value })} /><span className="text-ink-mute">to</span><input type="time" className={sel} value={a.end} onChange={(e) => up({ end: e.target.value })} /><span className="text-xs text-ink-mute">IST</span></div></Label>
@@ -765,18 +765,18 @@ function PublishStep({ d, publish, saving }: any) {
       {!d.published ? (<>
         <Head k="Review" t="Ready to go live" d="Check the details below. You can change any of them later in the Studio." />
         <dl className="divide-y divide-ink/5">{rows.map(([k, v]) => <div key={k} className="flex gap-6 py-3 text-sm"><dt className="w-28 shrink-0 text-ink-mute">{k}</dt><dd className="text-ink">{v}</dd></div>)}</dl>
-        <motion.button whileTap={{ scale: 0.97 }} onClick={publish} disabled={saving} className="mt-8 inline-flex items-center gap-2 rounded-full bg-ink h-9 px-5 text-[13.5px] font-medium text-canvas">{saving && <Loader2 size={15} className="animate-spin" />}Publish my Saya</motion.button>
+        <motion.button whileTap={{ scale: 0.97 }} onClick={publish} disabled={saving} className="mt-8 inline-flex items-center gap-2 rounded-full bg-ink h-9 px-5 text-[13.5px] font-medium text-canvas">{saving && <Loader2 size={15} className="animate-spin" />}Publish my StandIn</motion.button>
       </>) : (
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="text-center"><Confetti />
           <div className="mx-auto grid place-items-center"><Orb size={84} state="speaking" level={0.3} initials={initials} /></div>
-          <h1 className="display text-[32px] mt-2">Your Saya is live.</h1>
+          <h1 className="display text-[32px] mt-2">Your StandIn is live.</h1>
           <p className="mx-auto mt-2 max-w-sm text-ink-soft">Share this link anywhere. Conversations, leads and bookings show up in your dashboard.</p>
           <div className="clay-pressed mx-auto mt-7 flex max-w-md items-center gap-2 py-2 pl-4 pr-2">
             <span className="flex-1 truncate text-left text-sm font-medium">{link.replace(/^https?:\/\//, "")}</span>
             <button onClick={copy} className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-sm text-canvas">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy"}</button>
           </div>
           <div className="glass mx-auto mt-5 max-w-md p-4 text-left" style={{ borderRadius: 18 }}>
-            <p className="text-[13px] font-medium">Want Saya to manage your schedule?</p>
+            <p className="text-[13px] font-medium">Want StandIn to manage your schedule?</p>
             <p className="mt-1 text-[12.5px] text-ink-soft">Connect Google Calendar and configure availability anytime from Studio.</p>
             <div className="mt-3 flex flex-wrap gap-2"><a href={`${API}/api/auth/google/login?next=%2Fstudio%2Fsettings&calendar=1`} className="inline-flex h-8 items-center rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas">Connect Calendar</a><a href="/studio/availability" className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[12.5px] font-medium">Set availability</a></div>
           </div>

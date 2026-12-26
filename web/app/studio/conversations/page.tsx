@@ -22,7 +22,7 @@ function Conversations() {
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoAudio, setMemoAudio] = useState("");
   const [readIn, setReadIn] = useState("");
-  useEffect(() => { const saved = localStorage.getItem("saya-read-language"); if (saved) setReadIn(saved); }, []);
+  useEffect(() => { const saved = localStorage.getItem("standin-read-language"); if (saved) setReadIn(saved); }, []);
   const reads: Record<string, any> = Object.fromEntries((conv?.owner_read || []).map((entry: any) => [entry.message_id, entry]));
   const loadConv = useCallback(async () => { if (sel) try { setConv(await api(`/api/conversations/${sel}${readIn ? `?read_in=${readIn}` : ""}`)); } catch { toast("Could not load conversation", "err"); } }, [sel, readIn]); // eslint-disable-line
   useEffect(() => {
@@ -57,7 +57,7 @@ function Conversations() {
   }
   async function takeover(on: boolean) {
     const previous = !!conv?.takeover; setConv((current: any) => current ? { ...current, takeover: on } : current);
-    try { await api(`/api/conversations/${sel}/takeover`, { method: "POST", body: JSON.stringify({ on }) }); toast(on ? "You are live in this chat" : "Handed back to Saya"); }
+    try { await api(`/api/conversations/${sel}/takeover`, { method: "POST", body: JSON.stringify({ on }) }); toast(on ? "You are live in this chat" : "Handed back to StandIn"); }
     catch (e: any) { setConv((current: any) => current ? { ...current, takeover: previous } : current); toast(e.message, "err"); }
   }
   async function send() {
@@ -74,7 +74,7 @@ function Conversations() {
       <div className="grid gap-3 lg:grid-cols-[300px_1fr]">
           <Card glass className={`flex h-[calc(100dvh-170px)] min-h-[420px] flex-col overflow-hidden p-0 ${sel ? "hidden lg:flex" : "flex"}`}>
             <div className="flex items-center justify-between border-b border-rule px-4 py-2.5 text-[12px] font-medium text-ink-mute"><span>Conversations</span><span className="normal-case tracking-normal">{ov?.conversations.length ?? 0} total</span></div>
-            <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 overflow-y-scroll overscroll-contain p-1.5 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+            <div data-lenis-prevent="true" className="standin-scrollbar min-h-0 flex-1 overflow-y-scroll overscroll-contain p-1.5 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
             {!ov ? <Skeleton rows={5} /> : ov.conversations.length === 0 && <Empty icon={<MessageSquare size={18} />} title="No conversations yet" sub="Share your link and chats will show up here." />}
             {ov?.conversations?.map((c: any) => (
               <button key={c.id} onClick={() => setSel(c.id)} className={`mb-1 w-full rounded-xl px-3 py-2.5 text-left transition ${sel === c.id ? "clay-sm bg-white" : "hover:bg-white/50"}`}>
@@ -92,13 +92,13 @@ function Conversations() {
                 <Button size="sm" variant="clay" onClick={makeMemo}><>{memoBusy ? <CircleNotch size={13} className="animate-spin" /> : <Headphones size={13} />}<span className="hidden sm:inline">{memo ? "Redo debrief" : "Voice debrief"}</span></></Button>
                 <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11.5px] text-ink-mute" title="Read this conversation in your language">
                   Read in
-                  <select value={readIn} onChange={(event) => { setReadIn(event.target.value); localStorage.setItem("saya-read-language", event.target.value); }}
+                  <select value={readIn} onChange={(event) => { setReadIn(event.target.value); localStorage.setItem("standin-read-language", event.target.value); }}
                     className="hairline h-7 shrink-0 rounded-full bg-white/80 px-2 text-[11.5px] text-ink">
                     <option value="">Default</option>
                     {READ_LANGS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                   </select>
                 </label>
-                <Button size="sm" variant={conv.takeover ? "mint" : "primary"} onClick={() => takeover(!conv.takeover)}><Hand size={13} /><span className="hidden sm:inline">{conv.takeover ? "Hand back to Saya" : "Take over"}</span><span className="sm:hidden">{conv.takeover ? "Hand back" : "Take over"}</span></Button>
+                <Button size="sm" variant={conv.takeover ? "mint" : "primary"} onClick={() => takeover(!conv.takeover)}><Hand size={13} /><span className="hidden sm:inline">{conv.takeover ? "Hand back to StandIn" : "Take over"}</span><span className="sm:hidden">{conv.takeover ? "Hand back" : "Take over"}</span></Button>
                 </div>
               </div>
               {memo && <div className="border-b border-rule bg-paper-2/70 px-4 py-2.5">
@@ -106,10 +106,10 @@ function Conversations() {
                 <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">{memo.text}</p>
                 {memoAudio && <audio controls src={memoAudio} className="mt-1.5 h-8 w-full" />}
               </div>}
-              <div data-lenis-prevent="true" className="saya-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-scroll overscroll-contain p-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>{conv.messages.map((m: any) => (
+              <div data-lenis-prevent="true" className="standin-scrollbar min-h-0 flex-1 space-y-2.5 overflow-y-scroll overscroll-contain p-4 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>{conv.messages.map((m: any) => (
                 <motion.div key={m.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={m.role === "visitor" ? "flex justify-start" : "flex justify-end"}>
                   <div className="max-w-[75%]">
-                    <div className="mb-0.5 text-[11px] text-ink-mute">{m.role === "visitor" ? conv.visitor_name : m.role === "owner" ? "You" : `Saya${m.meta?.provider ? " · " + m.meta.provider : ""}`}</div>
+                    <div className="mb-0.5 text-[11px] text-ink-mute">{m.role === "visitor" ? conv.visitor_name : m.role === "owner" ? "You" : `StandIn${m.meta?.provider ? " · " + m.meta.provider : ""}`}</div>
                     <div className={`rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed ${m.role === "visitor" ? "clay-pressed" : m.role === "owner" ? "bg-peach" : "bg-ink text-canvas"}`}>{m.role === "visitor" && reads[m.id]?.translated ? reads[m.id].text : m.text}</div>
                     {m.role === "visitor" && reads[m.id]?.translated && <div className="mt-1 text-[11px] leading-snug text-ink-mute">In their words: {m.text}</div>}
                     {m.role === "visitor" && reads[m.id] && !reads[m.id].translated && reads[m.id].note && <div className="mt-1 text-[11px] leading-snug text-ink-mute">{reads[m.id].note}</div>}

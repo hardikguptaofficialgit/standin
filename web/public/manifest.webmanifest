@@ -1,6 +1,6 @@
 {
- "name": "Saya",
- "short_name": "Saya",
+ "name": "StandIn",
+ "short_name": "StandIn",
  "description": "A version of you, on call.",
  "start_url": "/",
  "display": "standalone",

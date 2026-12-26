@@ -9,7 +9,7 @@ export default function NotFound() {
         <div className="mb-8 flex justify-center"><Logo /></div>
         <p className="font-mono text-xs tracking-[0.16em] text-ink-mute">404</p>
         <h1 className="display mt-3 text-4xl">This link has wandered off.</h1>
-        <p className="mt-3 text-sm text-ink-soft">Try the Saya home page to start again.</p>
+        <p className="mt-3 text-sm text-ink-soft">Try the StandIn home page to start again.</p>
         <Link href="/" className="mt-7 inline-flex rounded-full bg-ink px-4 py-2 text-sm font-medium text-canvas">Go home</Link>
       </div>
     </main>

@@ -6,7 +6,7 @@ __pycache__/
 *.log
 *-uploads/
 uploads/
-saya-api-staged.tar
+standin-api-staged.tar
 .env
 .env.*
 tests/

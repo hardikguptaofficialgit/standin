@@ -300,7 +300,7 @@ async def create_voice(audio: bytes, name: str, language: str = "en-IN", filenam
     """POST /voices/create -> saved voice_id. The clip is 10-15 s of clean single-speaker audio."""
     payload = await _request("POST", "/voices/create",
                             files={"file": (filename, audio, "audio/wav")},
-                            data={"name": (name or "saya-voice")[:40], "language": language},
+                            data={"name": (name or "standin-voice")[:40], "language": language},
                             timeout=120)
     body = payload.get("data") if isinstance(payload.get("data"), dict) else payload
     voice_id = (body or {}).get("voice_id") or (body or {}).get("voiceId") or ""

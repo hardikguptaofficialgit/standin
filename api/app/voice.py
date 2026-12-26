@@ -96,7 +96,7 @@ async def sarvam_tts_stream(text: str, language="hi-IN", voice_id: str = ""):
             elif msg.get("type") == "error":
                 raise RuntimeError(json.dumps(msg.get("data"))[:200])
 
-async def sarvam_clone_voice(audio: bytes, filename="sample.wav", name="saya-voice"):
+async def sarvam_clone_voice(audio: bytes, filename="sample.wav", name="standin-voice"):
     """Instant voice cloning (beta). Returns a JSON blob holding a voice_id; raises so the caller
     can keep the stock speaker instead."""
     async with httpx.AsyncClient(timeout=90) as c:
@@ -318,7 +318,7 @@ async def tts_stream(text: str, language="hi-IN", speaker_embedding: str = ""):
         return
     async for chunk in gnani_tts_stream(text, language, speaker_embedding): yield chunk
 
-async def clone_embedding(audio: bytes, filename="sample.wav", name="saya-voice"):
+async def clone_embedding(audio: bytes, filename="sample.wav", name="standin-voice"):
     if provider() == "sarvam":
         if not config.SARVAM_API_KEY: return json.dumps({"voice_id": "mock"})
         return await sarvam_clone_voice(audio, filename, name)

@@ -1,4 +1,4 @@
-# Saya: architecture
+# StandIn: architecture
 
 What runs, what talks to what, and where Sarvam is called. For setup and the demo, read
 [`README.md`](README.md); for the three Sarvam feature modules, [`SARVAM_FEATURES.md`](SARVAM_FEATURES.md).

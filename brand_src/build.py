@@ -1,4 +1,4 @@
-"""Build the Saya brand assets.
+"""Build the StandIn brand assets.
 
 The mark is drawn, not sourced: a soft silhouette (head and shoulders) with a lilac echo of
 itself offset down and to the right, which is the name: a version of you standing behind you.
@@ -26,7 +26,7 @@ LILAC_DEEP = "#7C63C9"
 INK = "#1C1A24"
 PAPER = "#F6F1FB"
 CANVAS = "#F5F1EA"
-NAME = "Saya"
+NAME = "StandIn"
 TAGLINE = "A version of you, on call."
 
 HEAD = '<circle cx="42" cy="34" r="17"/>'

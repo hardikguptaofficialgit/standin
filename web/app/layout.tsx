@@ -14,16 +14,16 @@ import BackendStatus from "@/components/BackendStatus";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100"),
-  title: { default: "Saya, an AI you at a link", template: "%s | Saya" },
+  title: { default: "StandIn, an AI you at a link", template: "%s | StandIn" },
   description: "Share a link. Anyone can chat or talk to your AI self, in your voice, in their language.",
-  applicationName: "Saya",
+  applicationName: "StandIn",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/brand/icon.svg", type: "image/svg+xml", sizes: "any" }],
     apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
   },
-  openGraph: { title: "Saya, an AI you at a link", description: "Chats, calls and bookings in your voice, in Indian languages.", images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Saya" }], siteName: "Saya", type: "website" },
-  twitter: { card: "summary_large_image", title: "Saya, an AI you at a link", images: ["/brand/og.png"] },
+  openGraph: { title: "StandIn, an AI you at a link", description: "Chats, calls and bookings in your voice, in Indian languages.", images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "StandIn" }], siteName: "StandIn", type: "website" },
+  twitter: { card: "summary_large_image", title: "StandIn, an AI you at a link", images: ["/brand/og.png"] },
 };
 export const viewport = { themeColor: "#F5F1EA" };
 

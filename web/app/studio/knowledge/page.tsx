@@ -45,7 +45,7 @@ export default function KnowledgePage() {
   }
 
   return (
-    <Page title="Knowledge" sub="What your Saya has read, and how well it read it."
+    <Page title="Knowledge" sub="What your StandIn has read, and how well it read it."
       actions={<><Link href="/studio/persona" className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[13px] font-medium">Paste answers</Link><label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas ${scanning ? "opacity-60" : ""}`}>
         {scanning ? <CircleNotch size={13} className="animate-spin" /> : <UploadSimple size={13} />}
         {scanning ? "Reading" : "Add a document"}
@@ -102,7 +102,7 @@ export default function KnowledgePage() {
       </Card>
 
       <p className="mt-3 px-1 text-[11.5px] leading-relaxed text-ink-mute">
-        Anything marked for a look is still searchable: your Saya answers from what was read, and says it does not know when the answer is missing. Re-adding the document with a clearer scan is the fix.
+        Anything marked for a look is still searchable: your StandIn answers from what was read, and says it does not know when the answer is missing. Re-adding the document with a clearer scan is the fix.
       </p>
     </Page>
   );

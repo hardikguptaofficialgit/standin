@@ -11,7 +11,7 @@ export default function Bookings() {
   const list = (ov?.bookings || []).filter((b: any) => (new Date(b.start + "+05:30") > now) === (tab === "up"));
   if (tab === "past") list.reverse();
   return (
-    <Page title="Bookings" sub="Meetings booked from your page or by your Saya."
+    <Page title="Bookings" sub="Meetings booked from your page or by your StandIn."
       actions={<div className="clay-sm flex bg-white p-0.5">{(["up", "past"] as const).map((t) => <button key={t} onClick={() => setTab(t)} className={`h-7 rounded-full px-3 text-[12.5px] ${tab === t ? "bg-ink text-canvas" : "text-ink-soft"}`}>{t === "up" ? "Upcoming" : "Past"}</button>)}</div>}>
       <Card className="p-3">
         {!ov ? <Skeleton rows={4} /> : list.length === 0 ? <Empty icon={<CalendarCheck size={18} />} title={tab === "up" ? "No upcoming bookings" : "No past bookings"} sub="Bookings show up here as soon as a visitor picks a time." /> :

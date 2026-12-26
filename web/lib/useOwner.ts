@@ -22,7 +22,7 @@ export function useOwner() {
     if (!token()) { toLogin(r); return; }
     api("/api/me").then((owner) => {
       // Older onboarding builds created a placeholder account without Google auth.
-      if (/^creator_\d+@saya\.app$/i.test(owner.email || "")) {
+      if (/^creator_\d+@standin\.app$/i.test(owner.email || "")) {
         localStorage.removeItem("proxy_token");
         r.replace("/onboarding");
         return null;

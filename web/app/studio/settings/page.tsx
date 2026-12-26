@@ -11,12 +11,12 @@ import { useStudio, Page, savePersona } from "../ctx";
 
 const STATUS: Record<string, [string, string, string]> = {
   connected: ["mint", "Connected", "Slots skip your busy times. Bookings go on your primary calendar with a Google Meet link and an invite to the visitor."],
-  not_connected: ["white", "Not connected", "Your Saya uses a demo calendar. Connect Google to use your real availability."],
-  disconnected: ["white", "Disconnected", "You disconnected Google. Your Saya is using a demo calendar."],
+  not_connected: ["white", "Not connected", "Your StandIn uses a demo calendar. Connect Google to use your real availability."],
+  disconnected: ["white", "Disconnected", "You disconnected Google. Your StandIn is using a demo calendar."],
   needs_reconnect: ["butter", "Needs permission", "Calendar access was not granted. Reconnect and tick the calendar boxes."],
   revoked: ["peach", "Access expired", "Google access was revoked or expired. Reconnect to resume real bookings."],
   api_disabled: ["peach", "Calendar API disabled", "The Google Calendar API is turned off for this app's Cloud project. Enable it in Google Cloud Console, then reconnect."],
-  error: ["peach", "Error", "Google Calendar returned an error. Your Saya fell back to the demo calendar."],
+  error: ["peach", "Error", "Google Calendar returned an error. Your StandIn fell back to the demo calendar."],
 };
 
 export default function Settings() {
@@ -25,15 +25,15 @@ export default function Settings() {
   const [busy, setBusy] = useState("");
   const [confirmTxt, setConfirmTxt] = useState("");
   const [avatarError, setAvatarError] = useState("");
-  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>(() => p.avatar_seed || "saya-01");
+  const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>(() => p.avatar_seed || "standin-01");
   const st = STATUS[me.calendar_status] || STATUS.not_connected;
   const link = typeof window !== "undefined" ? `${location.origin}/p/${p.handle}` : "";
-  useEffect(() => { const saved = localStorage.getItem(`saya-avatar-style-${p.id}`) as AvatarStyle | null; setAvatarStyle(saved || p.avatar_seed || "saya-01"); }, [p.id, p.avatar_seed]);
-  async function chooseAvatar(style: AvatarStyle) { setAvatarStyle(style); localStorage.setItem(`saya-avatar-style-${p.id}`, style); try { await savePersona(p, { avatar_seed: style }); await reload(); } catch (e: any) { toast(e.message || "Could not save avatar", "err"); } }
+  useEffect(() => { const saved = localStorage.getItem(`standin-avatar-style-${p.id}`) as AvatarStyle | null; setAvatarStyle(saved || p.avatar_seed || "standin-01"); }, [p.id, p.avatar_seed]);
+  async function chooseAvatar(style: AvatarStyle) { setAvatarStyle(style); localStorage.setItem(`standin-avatar-style-${p.id}`, style); try { await savePersona(p, { avatar_seed: style }); await reload(); } catch (e: any) { toast(e.message || "Could not save avatar", "err"); } }
   const connect = () => { window.location.href = `${API}/api/auth/google/login?next=${encodeURIComponent("/studio/settings")}&calendar=1`; };
-  async function disconnect() { if (!confirm("Disconnect Google Calendar? Your Saya will switch to a demo calendar.")) return; setBusy("dc"); try { await api("/api/me/google/disconnect", { method: "POST" }); await reloadMe(); toast("Google Calendar disconnected"); } catch (e: any) { toast(e.message, "err"); } finally { setBusy(""); } }
+  async function disconnect() { if (!confirm("Disconnect Google Calendar? Your StandIn will switch to a demo calendar.")) return; setBusy("dc"); try { await api("/api/me/google/disconnect", { method: "POST" }); await reloadMe(); toast("Google Calendar disconnected"); } catch (e: any) { toast(e.message, "err"); } finally { setBusy(""); } }
   async function logout() { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); localStorage.removeItem("proxy_token"); r.replace("/login"); }
-  async function del() { setBusy("del"); try { await api("/api/me", { method: "DELETE" }); for (const key of Object.keys(localStorage)) if (key.startsWith("saya-")) localStorage.removeItem(key); localStorage.removeItem("proxy_token"); r.replace("/"); } catch (e: any) { toast(e.message || "Could not delete account", "err"); setBusy(""); } }
+  async function del() { setBusy("del"); try { await api("/api/me", { method: "DELETE" }); for (const key of Object.keys(localStorage)) if (key.startsWith("standin-")) localStorage.removeItem(key); localStorage.removeItem("proxy_token"); r.replace("/"); } catch (e: any) { toast(e.message || "Could not delete account", "err"); setBusy(""); } }
   async function uploadAvatar(file: File) {
     setAvatarError("");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setAvatarError("Use a JPG, PNG, or WebP image."); return; }
@@ -63,7 +63,7 @@ export default function Settings() {
         <Card className="p-4">
           <div className="flex items-center gap-3">
             <ProfileAvatar seed={p.name || me.name || me.email} image={p.avatar_url ? `${API}${p.avatar_url}` : undefined} style={avatarStyle} size={64} className="ring-4 ring-white/70" />
-            <div className="min-w-0 flex-1"><h2 className="text-[14px] font-medium">Profile avatar</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Upload a photo for your public Saya, or choose one of the illustrated avatars.</p></div>
+            <div className="min-w-0 flex-1"><h2 className="text-[14px] font-medium">Profile avatar</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Upload a photo for your public StandIn, or choose one of the illustrated avatars.</p></div>
             <label className="clay-sm inline-flex h-8 cursor-pointer items-center gap-1.5 bg-white px-3 text-[13px] font-medium hover:bg-canvas">{busy === "avatar" ? <CircleNotch size={14} className="animate-spin" /> : <Camera size={14} />}Change avatar<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!!busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadAvatar(file); e.currentTarget.value = ""; }} /></label>
           </div>
           {!p.avatar_url && <div className="mt-4 border-t border-rule pt-3"><p className="mb-2 text-[11px] text-ink-mute">Choose an avatar</p><AvatarPickerModal seed={p.name || me.name || me.email} value={avatarStyle} onChange={chooseAvatar} /></div>}

@@ -1,4 +1,4 @@
-# Deploying Saya
+# Deploying StandIn
 
 Nothing here is deployed from this repository yet, and nothing here is required to run it
 locally. This is the shape a deployment takes, with the settings that matter. No secrets are
@@ -9,8 +9,8 @@ listed: every credential is supplied at run time.
 A Dockerfile is included.
 
 ```bash
-docker build -t saya-api ./api
-docker run -p 8100:8100 --env-file api/.env -v saya-data:/data saya-api
+docker build -t standin-api ./api
+docker run -p 8100:8100 --env-file api/.env -v standin-data:/data standin-api
 ```
 
 Settings that matter in production:
@@ -35,9 +35,9 @@ Any Node host works; `web/vercel.json` is there for Vercel, with the root direct
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Where the browser finds the API. |
 | `NEXT_PUBLIC_WS_URL` | Optional; defaults to the API URL with `ws`. |
-| `NEXT_PUBLIC_PUBLIC_ORIGIN` | The address a visitor should see for a persona link, such as `https://saya.ai`. Without it the page uses the browser's own origin when it is not localhost, and falls back to `https://saya.ai`. |
+| `NEXT_PUBLIC_PUBLIC_ORIGIN` | The address a visitor should see for a persona link, such as `https://standin.ai`. Without it the page uses the browser's own origin when it is not localhost, and falls back to `https://standin.ai`. |
 
-`web/.env.production` in this repository sets `NEXT_PUBLIC_PUBLIC_ORIGIN=https://saya.ai`. Change
+`web/.env.production` in this repository sets `NEXT_PUBLIC_PUBLIC_ORIGIN=https://standin.ai`. Change
 it to the domain you actually serve from; it is a public address, never a secret.
 
 ## Order

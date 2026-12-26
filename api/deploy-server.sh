@@ -4,7 +4,7 @@ set -Eeuo pipefail
 cd "$(dirname "$(realpath "$0")")"
 
 if [[ ! -s .env ]]; then
-  echo "Missing production api/.env; refusing to start Saya."
+  echo "Missing production api/.env; refusing to start StandIn."
   exit 1
 fi
 
@@ -69,8 +69,8 @@ if "https://YOUR_WEB_DOMAIN" not in [origin.strip().rstrip("/") for origin in en
 print("Production environment checks passed; secret values were not displayed.")
 PY
 
-if ! docker image inspect saya-api:staged >/dev/null 2>&1; then
-  echo "Missing staged image saya-api:staged. Load saya-api-staged.tar first."
+if ! docker image inspect standin-api:staged >/dev/null 2>&1; then
+  echo "Missing staged image standin-api:staged. Load standin-api-staged.tar first."
   exit 1
 fi
 
@@ -80,14 +80,14 @@ docker compose -f docker-compose.server.yml --profile named-tunnel up -d --no-bu
 
 for _ in $(seq 1 60); do
   if curl --fail --silent http://127.0.0.1:8100/api/health/db >/dev/null; then
-    echo "Saya API health check passed."
+    echo "StandIn API health check passed."
     break
   fi
   sleep 2
 done
 
 if ! curl --fail --silent http://127.0.0.1:8100/api/health/db >/dev/null; then
-  echo "Saya API did not become healthy. Check: docker compose -f docker-compose.server.yml logs --tail=100 api"
+  echo "StandIn API did not become healthy. Check: docker compose -f docker-compose.server.yml logs --tail=100 api"
   exit 1
 fi
 
@@ -96,4 +96,4 @@ if [[ -z "$(docker compose -f docker-compose.server.yml --profile named-tunnel p
   exit 1
 fi
 
-echo "Saya API and named Cloudflare Tunnel are running."
+echo "StandIn API and named Cloudflare Tunnel are running."

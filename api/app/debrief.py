@@ -1,4 +1,4 @@
-"""Feature: the Saya leaves the owner a voice memo.
+"""Feature: the StandIn leaves the owner a voice memo.
 
 After a chat or a call, the owner gets a short first-person memo in their own cloned voice:
 who called, what they wanted, what got booked, and what still needs a reply. It is written by
@@ -15,7 +15,7 @@ from .voice_first import APP_TO_BCP, clone_metadata, speech_language
 
 log = logging.getLogger("debrief")
 
-MEMO_PROMPT = """You are the AI persona ("Saya") of {owner}. A conversation just ended. Write the
+MEMO_PROMPT = """You are the AI persona ("StandIn") of {owner}. A conversation just ended. Write the
 short voice memo you would leave for {owner} on their phone, in first person, in {language}.
 Rules:
 - 2 or 3 sentences, under 55 words, natural spoken {language}. No lists, no markdown, no emojis.
@@ -42,7 +42,7 @@ def transcript_of(conversation, limit: int = 6000) -> str:
     for message in conversation.messages:
         if message.role not in ("visitor", "persona", "owner"):
             continue
-        who = {"visitor": caller, "persona": "saya", "owner": "owner"}[message.role]
+        who = {"visitor": caller, "persona": "standin", "owner": "owner"}[message.role]
         flat = re.sub(r'\s+', ' ', message.text or '').strip()
         lines.append(f"{who}: {flat}")
     return "\n".join(lines)[-limit:]
@@ -110,7 +110,7 @@ def fallback_memo(conversation) -> str:
     """No model: say what was actually said, in the owner's own transcript, so nothing is lost."""
     visitor = [m.text.strip() for m in conversation.messages if m.role == "visitor" and (m.text or "").strip()]
     if not visitor:
-        return "Someone opened your Saya but did not say anything yet."
+        return "Someone opened your StandIn but did not say anything yet."
     first = visitor[0][:180]
     who = (conversation.visitor_name or "").strip()
     who = "" if who in ("", "Visitor", "Voice caller") else f"{who} "

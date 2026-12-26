@@ -59,7 +59,7 @@ export default function PersonaPage() {
   const row = (k: "faqs" | "links", i: number, patch: any) => set(k, f[k].map((x: any, j: number) => (j === i ? { ...x, ...patch } : x)));
 
   return (
-    <Page title="Persona" sub="Who your Saya is and what it knows."
+    <Page title="Persona" sub="Who your StandIn is and what it knows."
       actions={<>{<Link href="/voice-start" className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[13px] text-ink-soft hover:text-ink"><Microphone size={13} />Build from a voice note</Link>}{dirty && <span className="text-[12px] text-ink-mute">Unsaved changes</span>}
         {dirty && <button onClick={() => { setF(pick(p)); setErrs({}); }} className="h-8 rounded-full px-3 text-[13px] text-ink-soft hover:text-ink">Discard</button>}
         <button onClick={save} disabled={!dirty || saving} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas disabled:opacity-40">{saving && <CircleNotch size={13} className="animate-spin" />}Save</button></>}>
@@ -74,12 +74,12 @@ export default function PersonaPage() {
               <Field label="Rates" hint="Optional"><textarea rows={3} className="field clay-pressed resize-y" value={f.rates} onChange={(e) => set("rates", e.target.value)} placeholder="Share a starting rate or how you price projects." /></Field>
               <Field label="Conversation style"><textarea rows={3} className="field clay-pressed resize-y" value={f.tone} onChange={(e) => set("tone", e.target.value)} placeholder="Warm, direct, and concise." /></Field>
             </div>
-            <div className="mt-4 border-t border-rule pt-4"><div className="text-[13px] font-medium">Conversation languages</div><p className="mt-0.5 text-[12.5px] text-ink-soft">Choose every language your Saya should understand and speak.</p><div className="mt-2 flex flex-wrap gap-1.5">{LANGS.map(([code, label]) => <button key={code} type="button" onClick={() => set("languages", f.languages.includes(code) ? f.languages.filter((x: string) => x !== code) : [...f.languages, code])} className={`rounded-full border px-3 py-1.5 text-[12px] transition ${f.languages.includes(code) ? "border-ink bg-ink text-canvas" : "border-rule bg-white text-ink-soft hover:bg-canvas"}`}>{label}</button>)}</div>{err("languages")}</div>
+            <div className="mt-4 border-t border-rule pt-4"><div className="text-[13px] font-medium">Conversation languages</div><p className="mt-0.5 text-[12.5px] text-ink-soft">Choose every language your StandIn should understand and speak.</p><div className="mt-2 flex flex-wrap gap-1.5">{LANGS.map(([code, label]) => <button key={code} type="button" onClick={() => set("languages", f.languages.includes(code) ? f.languages.filter((x: string) => x !== code) : [...f.languages, code])} className={`rounded-full border px-3 py-1.5 text-[12px] transition ${f.languages.includes(code) ? "border-ink bg-ink text-canvas" : "border-rule bg-white text-ink-soft hover:bg-canvas"}`}>{label}</button>)}</div>{err("languages")}</div>
             <div className="mt-4 flex flex-wrap items-center gap-2"><span className="mr-1 text-[13px] font-medium">Page accent</span>
               {Object.entries(ACCENTS).map(([k, c]) => <button key={k} aria-label={k} onClick={() => set("accent", k)} className="h-6 w-6 rounded-full" style={{ background: c.soft, outline: f.accent === k ? `2px solid ${c.deep}` : "none", outlineOffset: 2 }} />)}</div>
           </Card>
           <Card className="p-5">
-            <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-[15px] font-medium">Frequently asked questions</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Give your Saya a few accurate answers to start with.</p></div><button onClick={() => set("faqs", [...f.faqs, { q: "", a: "" }])} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium text-ink hover:bg-canvas"><Plus size={14} />Add FAQ</button></div>
+            <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-[15px] font-medium">Frequently asked questions</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Give your StandIn a few accurate answers to start with.</p></div><button onClick={() => set("faqs", [...f.faqs, { q: "", a: "" }])} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12.5px] font-medium text-ink hover:bg-canvas"><Plus size={14} />Add FAQ</button></div>
             {f.faqs.length === 0 && <div className="rounded-xl border border-dashed border-rule bg-white/45 px-4 py-5 text-center text-[12.5px] text-ink-mute">No FAQs yet. Add the questions people ask you most.</div>}
             <div className="space-y-2.5">{f.faqs.map((x: any, i: number) => (
               <div key={i} className="clay-pressed grid gap-2 p-3 md:grid-cols-[1fr_1.4fr_auto]">
@@ -99,7 +99,7 @@ export default function PersonaPage() {
         </div>
         <div className="space-y-5">
           <Card className="p-5">
-            <div><h2 className="text-[15px] font-medium">Knowledge sources</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">Saya uses these to answer visitors accurately.</p></div>
+            <div><h2 className="text-[15px] font-medium">Knowledge sources</h2><p className="mt-0.5 text-[12.5px] text-ink-soft">StandIn uses these to answer visitors accurately.</p></div>
             <label className="clay-sm mt-4 flex min-h-10 cursor-pointer items-center justify-center gap-2 bg-white px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-canvas">{up ? <CircleNotch size={14} className="animate-spin" /> : <UploadSimple size={14} />}Upload PDF, Markdown or text<input type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} /></label>
             <label className="clay-sm mt-2 flex min-h-10 cursor-pointer items-center justify-center gap-2 bg-white px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-canvas">{scanning ? <CircleNotch size={14} className="animate-spin" /> : <Scan size={14} />}Scan or handwritten (Sarvam Vision)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff" className="hidden" onChange={(e) => uploadScan(e.target.files?.[0])} /></label>
             <p className="mt-1.5 text-[11.5px] text-ink-mute">Scans, photos and Indic-script PDFs go through Sarvam Vision; everything else is read locally.</p>

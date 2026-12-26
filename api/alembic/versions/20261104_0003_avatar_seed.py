@@ -13,7 +13,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("personas", sa.Column("avatar_seed", sa.String(), nullable=False, server_default="saya-01"))
+    op.add_column("personas", sa.Column("avatar_seed", sa.String(), nullable=False, server_default="standin-01"))
 
 
 def downgrade() -> None:

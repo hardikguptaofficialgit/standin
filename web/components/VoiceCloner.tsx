@@ -239,7 +239,7 @@ export function VoiceCloner({ d, set, ensurePersona, script = "Hi, this is my vo
                 className="clay-sm inline-flex items-center gap-2 bg-mint h-9 px-4 text-[13.5px] font-medium"
               >
                 {pBusy ? <Loader2 size={14} className="animate-spin" /> : <Volume2 size={15} />}
-                Hear my Saya voice
+                Hear my StandIn voice
               </button>
               {preview && <audio id="clone-preview" src={preview} controls className="h-10" />}
             </div>

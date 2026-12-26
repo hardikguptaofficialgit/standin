@@ -4,7 +4,7 @@ from .main import seed_demo_data
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Explicit Saya maintenance commands")
+    parser = argparse.ArgumentParser(description="Explicit StandIn maintenance commands")
     parser.add_argument("--seed-demo", action="store_true", help="create/update the demo persona")
     parser.add_argument("--reindex", action="store_true", help="rewrite stale embeddings; use only with --seed-demo")
     args = parser.parse_args()

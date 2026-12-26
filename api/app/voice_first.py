@@ -1,6 +1,6 @@
 """Feature: voice-first persona creation.
 
-One spoken self-introduction becomes a working Saya: Saaras v4 transcribes it (code-mix
+One spoken self-introduction becomes a working StandIn: Saaras v4 transcribes it (code-mix
 included), Sarvam 105B turns it into the profile fields, instant voice cloning clones the
 speaker from the same clip, and Bulbul speaks the first greeting back in their language.
 
@@ -25,7 +25,7 @@ LANGUAGE_NAMES = {"en-IN": "English", "hi-IN": "Hindi", "ta-IN": "Tamil", "te-IN
                   "bn-IN": "Bengali", "mr-IN": "Marathi", "gu-IN": "Gujarati", "ml-IN": "Malayalam", "pa-IN": "Punjabi",
                   "od-IN": "Odia"}
 
-PROFILE_PROMPT = """You turn a spoken self-introduction into the profile of a personal AI agent ("Saya").
+PROFILE_PROMPT = """You turn a spoken self-introduction into the profile of a personal AI agent ("StandIn").
 Return ONLY a JSON object, no prose, with these keys:
 {
   "name": "the speaker's name if they said it, else \\"\\"",
@@ -119,7 +119,7 @@ async def _clone_voice(s, persona, audio: bytes, filename: str, bcp_language: st
     try:
         sample_path = storage.put(f"personas/{persona.id}/voice/{uuid.uuid4().hex}-{filename}", audio, "audio/wav")
         clip = sarvam_ai.clip_for_clone(audio)  # cloning takes one 10-15 s window, not the whole intro
-        voice_id = await sarvam_ai.create_voice(clip, name=f"saya-{persona.handle}", language=speech_language(bcp_language))
+        voice_id = await sarvam_ai.create_voice(clip, name=f"standin-{persona.handle}", language=speech_language(bcp_language))
         persona.voice_sample_path = sample_path
         persona.voice_embedding = json.dumps({"provider": "sarvam", "kind": "voice_clone", "voice_id": voice_id,
                                               "language": speech_language(bcp_language), "model": "instant-clone"}, ensure_ascii=False)
@@ -136,7 +136,7 @@ async def _clone_voice(s, persona, audio: bytes, filename: str, bcp_language: st
 
 async def _greeting_audio(persona, greeting: str, language: str, voice: dict) -> tuple[str, bytes]:
     """Speak the first greeting. Prefers the cloned voice; falls back to a stock Bulbul voice."""
-    text = greeting or f"Hi, I'm {persona.name or 'my'}'s Saya. Ask me anything about my work."
+    text = greeting or f"Hi, I'm {persona.name or 'my'}'s StandIn. Ask me anything about my work."
     if voice.get("cloned"):
         try:
             return text, await sarvam_ai.speak_cloned(text, voice["voice_id"], language)
@@ -190,7 +190,7 @@ async def build(s, persona, audio: bytes, filename: str, reindex, language_hint:
     steps["profile_ms"] = round((time.perf_counter() - started) * 1000)
 
     if not fields.get("name") and not persona.name:
-        fields["name"] = "My Saya"
+        fields["name"] = "My StandIn"
     changed = apply_profile(persona, fields)
     reindex(s, persona)
     s.commit()
@@ -213,7 +213,7 @@ async def build(s, persona, audio: bytes, filename: str, reindex, language_hint:
         preview_ref = storage.put(f"personas/{persona.id}/voice-preview-sarvam.wav", preview, "audio/wav")
     except Exception as e:
         log.warning("greeting audio failed: %s", e)
-        greeting_text = fields.get("greeting") or f"Hi, I'm {persona.name or 'my'}'s Saya."
+        greeting_text = fields.get("greeting") or f"Hi, I'm {persona.name or 'my'}'s StandIn."
         preview_ref, greeting_error = "", str(e)[:200]
         notices.append("The greeting audio could not be generated just now. The profile is saved and the greeting is written above.")
     s.commit()

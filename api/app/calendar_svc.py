@@ -161,7 +161,7 @@ class GoogleCalendar(MockCalendar):
     def book(self, start, minutes, summary, attendee):
         import uuid
         st = dt.datetime.fromisoformat(start).replace(tzinfo=IST)
-        ev = {"summary": summary, "description": "Booked through Saya.",
+        ev = {"summary": summary, "description": "Booked through StandIn.",
               "start": {"dateTime": st.isoformat(), "timeZone": "Asia/Kolkata"},
               "end": {"dateTime": (st + dt.timedelta(minutes=minutes)).isoformat(), "timeZone": "Asia/Kolkata"},
               "conferenceData": {"createRequest": {"requestId": uuid.uuid4().hex, "conferenceSolutionKey": {"type": "hangoutsMeet"}}}}

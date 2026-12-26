@@ -21,7 +21,7 @@ log = logging.getLogger("proxy")
 if not config.SARVAM_API_KEY:
     log.warning(config.sarvam_status()["warning"])
     print("!! " + config.sarvam_status()["warning"], flush=True)
-app = FastAPI(title="Saya API")
+app = FastAPI(title="StandIn API")
 
 # ---------------- realtime hub (visitor + owner sockets per conversation) ----------------
 class Hub:
@@ -93,7 +93,7 @@ class DevLogin(BaseModel):
 
 @app.get("/")
 def root():
-    return {"ok": True, "service": "Saya API", "docs": "/docs", "version": "1.0.0"}
+    return {"ok": True, "service": "StandIn API", "docs": "/docs", "version": "1.0.0"}
 
 @app.get("/api/health")
 def health(): return {"ok": True, "modes": config.modes(), **config.sarvam_status()}
@@ -118,7 +118,7 @@ def dev_login(b: DevLogin, s=Depends(db)):
 
 AUTH_SCOPES = "openid email profile"
 CALENDAR_SCOPES = "openid email profile https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly"
-OAUTH_STATE_COOKIE = "saya_oauth_state"
+OAUTH_STATE_COOKIE = "standin_oauth_state"
 OAUTH_STATE_TTL = 600
 
 def _redirect_uri(): return config.GOOGLE_REDIRECT_URI
@@ -291,7 +291,7 @@ READ_LANGUAGE_BCP = {c: c + "-IN" for c in READ_LANGUAGES}
 class PersonaIn(BaseModel):
     handle: str; name: str; headline: str = ""; bio: str = ""; rates: str = ""
     faqs: list = []; links: list = []; tone: str = "warm, concise, professional"; accent: str = "lilac"
-    languages: list = ["en", "hi"]; availability: dict = {}; published: bool = False; onboarding_step: int = 0; avatar_seed: str = "saya-01"
+    languages: list = ["en", "hi"]; availability: dict = {}; published: bool = False; onboarding_step: int = 0; avatar_seed: str = "standin-01"
     read_language: str = ""
 
     @field_validator("read_language")
@@ -469,7 +469,7 @@ async def preview_voice(pid: str, o=Depends(current_owner), s=Depends(db)):
     path = f"personas/{p.id}/voice-preview.wav"
     ref = f"object://{path}" if config.OBJECT_STORAGE_ENABLED else str(config.UPLOAD_DIR / path)
     if not storage.exists(ref):
-        line = f"Hi, this is {p.name.split()[0] if p.name else 'me'}'s Saya. Thanks for reaching out, how can I help you today?"
+        line = f"Hi, this is {p.name.split()[0] if p.name else 'me'}'s StandIn. Thanks for reaching out, how can I help you today?"
         emb = "" if "mock" in p.voice_embedding else p.voice_embedding
         try: wav, mock = await voice.tts(line, "en-IN", emb)
         except Exception as e: raise HTTPException(502, f"preview failed: {type(e).__name__}")
@@ -549,7 +549,7 @@ async def warm():
     _warm.update(at=time.time(), result=out)
     return out
 
-# ---------------- questions a visitor asked that Saya could not answer ----------------
+# ---------------- questions a visitor asked that StandIn could not answer ----------------
 # The visitor types this, so it is untrusted: contact details are stripped before anything is
 # stored, the text is capped, and both the write and the counter are rate-limited.
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -745,7 +745,7 @@ def system_prompt(p, ctx, lang, voice_mode):
     links = json.loads(p.links or "[]")
     faq_text = "\n".join(f"Q: {f.get('q', '')} A: {f.get('a', '')}" for f in faqs if f.get('q') or f.get('a')) or "(none)"
     link_text = ", ".join(f"{l.get('label') or 'Website'}: {l.get('url')}" for l in links if l.get('url')) or "(none)"
-    return f"""You are Saya, the AI persona of {p.name} ({p.headline}). Speak in first person as {p.name}. Tone: {p.tone}.
+    return f"""You are StandIn, the AI persona of {p.name} ({p.headline}). Speak in first person as {p.name}. Tone: {p.tone}.
 Profile: {p.headline}. {p.bio} {("Rates: " + p.rates) if p.rates else ""}
 Answer ONLY from the profile and knowledge below. Never invent prices, dates or facts. If the answer is not there, say exactly this sentence and nothing else: "I do not know that yet." Then stop: no call offer, no follow-up question, no offer to pass a message. A question about his workplace, his manager, his colleagues, his salary or his plans is a knowledge gap like any other, so it gets that exact sentence. The off-topic sentence below is only for questions with nothing to do with him at all, such as the weather or the news. The page already offers the visitor its own next step, so a second ask from you competes with it.
 Offer a discovery call only when the visitor asks about availability, price, timelines or a project. Never end an answer with a call offer after you could not answer, and never offer one on a question that is not about {p.name}'s work.
@@ -1476,8 +1476,8 @@ async def voice_stream(handle: str, audio: UploadFile = File(...), conversation_
 #   3. the owner's voice debrief      (105B memo spoken in the owner's cloned voice)
 
 def _unique_handle(s, wanted: str) -> str:
-    base = re.sub(r"[^a-z0-9-]", "", (wanted or "").lower())[:24] or "my-saya"
-    if len(base) < 3: base = (base + "-saya")[:24]
+    base = re.sub(r"[^a-z0-9-]", "", (wanted or "").lower())[:24] or "my-standin"
+    if len(base) < 3: base = (base + "-standin")[:24]
     candidate, n = base, 1
     while s.scalar(select(Persona).where(Persona.handle == candidate)):
         n += 1; candidate = f"{base[:20]}-{n}"
@@ -1486,7 +1486,7 @@ def _unique_handle(s, wanted: str) -> str:
 def _maybe_rename(s, p, wanted: str, locked: bool) -> None:
     """A brand-new persona starts on a placeholder handle; the extracted name replaces it
     once the profile is known, unless the owner typed a handle or the name is taken."""
-    if locked or not (p.handle or "").startswith("my-saya"):
+    if locked or not (p.handle or "").startswith("my-standin"):
         return
     candidate = re.sub(r"[^a-z0-9-]", "", (wanted or "").lower())[:24]
     if len(candidate) < 3 or s.scalar(select(Persona).where(Persona.handle == candidate)):
@@ -1544,7 +1544,7 @@ def voice_preview_sarvam(pid: str, o=Depends(current_owner), s=Depends(db)):
 
 @app.get("/api/personas/{pid}/docs/insight")
 def knowledge_insight(pid: str, o=Depends(current_owner), s=Depends(db)):
-    """What the Saya actually read: per document, which engine read it, how much came back, and a
+    """What the StandIn actually read: per document, which engine read it, how much came back, and a
     preview of the text. Documents read locally are marked for a second look instead of being
     presented as if Sarvam Vision had read them."""
     p = owned(s, pid, o)
@@ -1694,7 +1694,7 @@ def seed_demo_data(reindex=False):
                 rates="Freelance MVP builds start at 25,000 rupees per week. A 30 minute discovery call is free.",
                 faqs=json.dumps([{"q": "What do you work on?", "a": "Voice AI agents, full-stack web apps and LLM tooling, mostly with Next.js, FastAPI and Postgres."},
                                  {"q": "Are you available for internships?", "a": "Yes, I am open to AI and full-stack internships starting January 2027."},
-                                 {"q": "Which languages can I talk to you in?", "a": "English, Hindi and Hinglish work best. My Saya also understands Tamil, Telugu, Kannada and other Indian languages."}]),
+                                 {"q": "Which languages can I talk to you in?", "a": "English, Hindi and Hinglish work best. My StandIn also understands Tamil, Telugu, Kannada and other Indian languages."}]),
                 links=json.dumps([{"label": "GitHub", "url": "https://github.com/"}, {"label": "LinkedIn", "url": "https://linkedin.com/"}]))
             s.add(p); s.commit(); s.refresh(p); reindex_profile(s, p); s.commit()
         h = s.scalar(select(Persona).where(Persona.handle == "hardik"))

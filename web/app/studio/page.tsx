@@ -36,7 +36,7 @@ function VoiceDebriefs({ conversations, onCopy }: { conversations: any[]; onCopy
         <span className="text-[11.5px] text-ink-mute">In your cloned voice, after each call</span>
       </div>
       {rows.length === 0 ? (
-        <Empty icon={<Waveform size={18} />} title="No calls to summarise yet" sub="After a visitor talks to your Saya, the memo lands here and you can hear it in one tap." action={<button onClick={onCopy} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><Copy size={13} />Copy my link</button>} />
+        <Empty icon={<Waveform size={18} />} title="No calls to summarise yet" sub="After a visitor talks to your StandIn, the memo lands here and you can hear it in one tap." action={<button onClick={onCopy} className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><Copy size={13} />Copy my link</button>} />
       ) : (
         <div className="mt-2 space-y-1.5">
           {rows.map((conversation) => {
@@ -78,12 +78,12 @@ export default function Overview() {
   const started = counts.conversations + counts.leads + counts.upcoming > 0;
   const availabilitySet = Boolean(p.availability?.days?.length);
   const steps = [
-    { done: started, label: "Share your link", sub: "Anyone with it can chat or call your Saya", action: <button onClick={copyLink} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><ShareNetwork size={13} />Copy link</button> },
-    { done: !!p.has_voice, label: "Clone your voice", sub: p.has_voice ? "Your Saya answers in your voice" : "20 seconds of you talking is enough", action: <Link href="/studio/voice" className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[12.5px] font-medium">Record</Link> },
+    { done: started, label: "Share your link", sub: "Anyone with it can chat or call your StandIn", action: <button onClick={copyLink} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><ShareNetwork size={13} />Copy link</button> },
+    { done: !!p.has_voice, label: "Clone your voice", sub: p.has_voice ? "Your StandIn answers in your voice" : "20 seconds of you talking is enough", action: <Link href="/studio/voice" className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[12.5px] font-medium">Record</Link> },
     { done: availabilitySet, label: "Set your hours", sub: availabilitySet ? "Visitors can book inside them" : "So bookings land at times you actually take", action: <Link href="/studio/availability" className="clay-sm inline-flex h-8 items-center bg-white px-3 text-[12.5px] font-medium">Set hours</Link> },
   ];
   return (
-    <Page title={`Hi ${(me.name || "there").split(" ")[0]}`} sub={started ? "What your Saya has been up to." : "Your Saya is live. Three things make it useful."}
+    <Page title={`Hi ${(me.name || "there").split(" ")[0]}`} sub={started ? "What your StandIn has been up to." : "Your StandIn is live. Three things make it useful."}
       actions={<button onClick={copyLink} className="clay-sm inline-flex h-8 items-center gap-1.5 bg-white px-3 text-[13px] font-medium"><Copy size={14} /><span className="font-mono text-[12px]">{prettyUrl(link)}</span></button>}>
       {!ov ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{stats.map(({ l, I, t }) => (
@@ -100,10 +100,10 @@ export default function Overview() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-1.5 text-[12px] font-medium text-mint-deep"><Check size={13} weight="bold" />Live</div>
-              <h2 className="display mt-1 text-[22px] leading-tight">Your Saya is ready at <span className="font-mono text-[17px]">{prettyUrl(link)}</span></h2>
+              <h2 className="display mt-1 text-[22px] leading-tight">Your StandIn is ready at <span className="font-mono text-[17px]">{prettyUrl(link)}</span></h2>
               <p className="mt-1 max-w-lg text-[13px] leading-relaxed text-ink-soft">Nobody has visited yet. Share the link, or finish the two things below and the first visitor gets the whole experience.</p>
             </div>
-            <a href={`/p/${p.handle}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Open my Saya <ArrowRight size={13} /></a>
+            <a href={`/p/${p.handle}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Open my StandIn <ArrowRight size={13} /></a>
           </div>
           <ul className="mt-4 grid gap-2 md:grid-cols-3">
             {steps.map((step) => (
@@ -126,7 +126,7 @@ export default function Overview() {
         </Card>
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-[14px] font-medium">Upcoming bookings</h2><Link href="/studio/bookings" className="inline-flex items-center gap-1 text-[12.5px] text-ink-soft hover:text-ink">All<ArrowRight size={12} /></Link></div>
-          {!ov ? <Skeleton /> : upcoming.length === 0 ? <Empty icon={<CalendarCheck size={18} />} title="Nothing booked yet" sub="Visitors can book from your page or by asking your Saya." action={<Link href="/studio/availability" className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><Clock size={13} />Set my hours</Link>} /> :
+          {!ov ? <Skeleton /> : upcoming.length === 0 ? <Empty icon={<CalendarCheck size={18} />} title="Nothing booked yet" sub="Visitors can book from your page or by asking your StandIn." action={<Link href="/studio/availability" className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12.5px] font-medium text-canvas"><Clock size={13} />Set my hours</Link>} /> :
             <div className="space-y-1.5">{upcoming.slice(0, 5).map((b: any) => (
               <div key={b.id} className="clay-pressed flex items-center justify-between gap-3 px-3 py-2 text-[13px]"><div className="min-w-0"><div className="truncate font-medium">{b.guest_name}</div><div className="truncate text-[12px] text-ink-soft">{b.topic || "Meeting"}</div></div><Pill tone="mint">{fmtIST(b.start + "+05:30")}</Pill></div>))}</div>}
         </Card>

@@ -5,7 +5,7 @@ import atexit
 from pathlib import Path
 
 
-_test_dir = tempfile.TemporaryDirectory(prefix="saya-pytest-")
+_test_dir = tempfile.TemporaryDirectory(prefix="standin-pytest-")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_test_dir.name) / 'test.db'}"
 os.environ["UPLOAD_DIR"] = str(Path(_test_dir.name) / "uploads")
 os.environ["ALLOW_DEV_LOGIN"] = "1"

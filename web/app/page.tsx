@@ -76,7 +76,7 @@ function ClaimBar({ className = "" }: { className?: string }) {
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); go(); }} className={`clay flex w-full max-w-[22rem] items-center gap-1 p-1 ${className}`} style={{ borderRadius: 999 }}>
-      <label htmlFor="claim" className="pl-3.5 font-mono text-[12.5px] text-ink-mute">saya.ai/</label>
+      <label htmlFor="claim" className="pl-3.5 font-mono text-[12.5px] text-ink-mute">standin.ai/</label>
       <input id="claim" name="handle" autoComplete="username" value={h} onChange={(e) => setH(e.target.value)} placeholder="yourname"
         className="min-w-0 flex-1 bg-transparent py-1.5 text-[13.5px] font-medium text-ink outline-none placeholder:text-ink-mute/60" />
       <button type="submit" className="inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3.5 text-[13px] font-medium text-canvas transition-colors hover:bg-ink-soft">
@@ -89,7 +89,7 @@ function ClaimBar({ className = "" }: { className?: string }) {
 function CallCard() {
  const lines: [string, string][] = [
   ["them", "Bhai, ek app banwana tha. Kitna charge karte ho?"],
-  ["saya", "Depends on the scope. Usually we start with a quick discovery call to understand what you need."],
+  ["standin", "Depends on the scope. Usually we start with a quick discovery call to understand what you need."],
   ["them", "Achha, kal 3 baje baat kar sakte hain?"],
 ];
   return (
@@ -110,7 +110,7 @@ function CallCard() {
   />
 </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium">Hardik&rsquo;s Saya</p>
+          <p className="text-[13px] font-medium">Hardik&rsquo;s StandIn</p>
           <p className="text-[12px] text-ink-mute">On a call with Ravi · Hinglish</p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -203,11 +203,11 @@ export default function Landing() {
           <h1 className="display mt-4 max-w-[14ch] text-[40px] md:text-[52px]">{"You, on call. Even when you’re not.".split(" ").map((w, i) => (
             <motion.span key={i} className="mr-[0.22em] inline-block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 + i * 0.04, ease }}>{w}</motion.span>))}</h1>
           <motion.p {...fade(0.15)} className="mt-4 max-w-[40ch] text-[15px] leading-relaxed text-ink-soft">
-            Saya gives you a link where anyone can chat or talk to an AI you, in your voice and their language. It answers, qualifies and books calls while you work.
+            StandIn gives you a link where anyone can chat or talk to an AI you, in your voice and their language. It answers, qualifies and books calls while you work.
           </motion.p>
           <motion.div {...fade(0.25)} className="mt-6"><ClaimBar /></motion.div>
           <motion.div {...fade(0.3)} className="mt-3 flex items-center gap-4 text-[12.5px] text-ink-mute">
-            <Link href="/p/strykerin" className="inline-flex items-center gap-1 text-ink-soft underline decoration-ink/20 underline-offset-4 hover:text-ink">Try Hardik’s Saya <ArrowUpRight size={12} /></Link>
+            <Link href="/p/strykerin" className="inline-flex items-center gap-1 text-ink-soft underline decoration-ink/20 underline-offset-4 hover:text-ink">Try Hardik’s StandIn <ArrowUpRight size={12} /></Link>
             <span>Free in beta · no card</span>
           </motion.div>
         </div>
@@ -258,7 +258,7 @@ export default function Landing() {
             </motion.div>
             <motion.div {...fade(0.06)} className="clay p-5 md:col-span-3 md:row-span-2">
               <p className="text-[15px] font-medium">Calendar handoff</p>
-              <p className="mt-1 text-[13.5px] text-ink-soft">Saya finds a time, books the call and sends the invite while you stay focused.</p>
+              <p className="mt-1 text-[13.5px] text-ink-soft">StandIn finds a time, books the call and sends the invite while you stay focused.</p>
               <div className="mt-4"><CalendarMockup /></div>
             </motion.div>
             {([["One-tap takeover", "Jump into any conversation and reply as yourself, live.", Hand, "bg-peach"], ["Auto language", "Detects Hindi, Tamil or Hinglish and replies in kind, by voice or text.", Translate, "bg-sky"]] as const).map(([t, d, I, bg], i) => (

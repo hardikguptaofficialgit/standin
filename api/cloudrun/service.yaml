@@ -1,7 +1,7 @@
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:
-  name: saya-api
+  name: standin-api
 spec:
   template:
     metadata:
@@ -12,7 +12,7 @@ spec:
     spec:
       containerConcurrency: 20
       timeoutSeconds: 900
-      serviceAccountName: saya-api@ultimate-rig-513313-j5.iam.gserviceaccount.com
+      serviceAccountName: standin-api@ultimate-rig-513313-j5.iam.gserviceaccount.com
       containers:
         - image: REPLACE_WITH_ARTIFACT_REGISTRY_IMAGE
           ports:
@@ -31,4 +31,4 @@ spec:
             - name: DB_MAX_OVERFLOW
               value: "2"
             - name: UPLOAD_DIR
-              value: /tmp/saya-uploads
+              value: /tmp/standin-uploads

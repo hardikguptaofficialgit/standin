@@ -14,13 +14,13 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 def uid(): return uuid.uuid4().hex[:12]
 def now(): return dt.datetime.utcnow()
 
-_AVATAR_STYLES = {f"saya-{i:02d}" for i in range(1, 13)} | {f"critters-{i:02d}" for i in range(1, 13)}
+_AVATAR_STYLES = {f"standin-{i:02d}" for i in range(1, 13)} | {f"critters-{i:02d}" for i in range(1, 13)}
 def avatar_style(value: str) -> str:
     value = (value or "").strip().lower()
-    return value if value in _AVATAR_STYLES else "saya-01"
+    return value if value in _AVATAR_STYLES else "standin-01"
 def avatar_marker(value: str) -> str: return f"avatar://{avatar_style(value)}"
 def avatar_style_from_path(path: str) -> str:
-    return avatar_style(path.removeprefix("avatar://")) if (path or "").startswith("avatar://") else "saya-01"
+    return avatar_style(path.removeprefix("avatar://")) if (path or "").startswith("avatar://") else "standin-01"
 
 class Base(DeclarativeBase): pass
 

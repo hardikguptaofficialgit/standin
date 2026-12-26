@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/brand/mark.svg" alt="Saya logo" width="96" height="96" />
+<img src="web/public/brand/mark.svg" alt="StandIn logo" width="96" height="96" />
 
-# Saya
+# StandIn
 
 ### A version of you, on call.
 
@@ -22,7 +22,7 @@ in your cloned voice, in the caller's language, and it books the meeting.
 ## What it is
 
 A freelancer or small business shares one link, `/p/<handle>` (locally:
-`localhost:3100/p/hardik`). A visitor opens it and either types or presses talk. Saya
+`localhost:3100/p/hardik`). A visitor opens it and either types or presses talk. StandIn
 transcribes the caller, answers from the owner's own profile, documents and rates, speaks the
 answer in the owner's cloned voice, and can check a calendar, book a slot and capture a lead
 during the same turn. The owner builds the persona in Studio, watches conversations live, and
@@ -61,7 +61,7 @@ The Sarvam work is the entry. The rest is the product it lands in.
 One key (`SARVAM_API_KEY`, or `SARVAM_API_KEY_FILE`) covers all six. Base URL
 `https://api.sarvam.ai`, auth header `api-subscription-key`.
 
-| Sarvam product | What it does in Saya | Where it is called | Where you see it |
+| Sarvam product | What it does in StandIn | Where it is called | Where you see it |
 |---|---|---|---|
 | **Saaras** speech to text, `saaras:v4`, `mode=codemix` | Transcribes the caller's turn, Hinglish and Indic scripts included, auto language | `api/app/voice.py` → `sarvam_stt()` → `POST /speech-to-text`; dispatcher `stt()`; routes `POST /api/p/{handle}/voice` and `POST /api/p/{handle}/voice/stream` in `api/app/main.py` | Every voice turn, and the "Hear" timing pill in the Talk tab |
 | **Saaras realtime** streaming speech to text | Streams the mic up while the caller is still talking, so the transcript is ready when they stop | `api/app/main.py` → `ws_stt()` → browser socket `WS /ws/stt/{handle}` → `wss://api.sarvam.ai/speech-to-text-realtime/ws` (`stream_type=fast`, `endpointing=manual`, linear16 16 kHz) | Words appearing under the orb while the caller speaks |
@@ -137,7 +137,7 @@ retry.
 Verified on Python 3.13 and Node 22. About five minutes, most of it `npm install`.
 
 ```bash
-git clone https://github.com/hardikguptaofficialgit/saya && cd saya
+git clone https://github.com/hardikguptaofficialgit/standin && cd standin
 
 python3.13 -m venv .venv
 .venv/bin/pip install -r api/requirements.txt pytest
@@ -219,11 +219,11 @@ Notes that save an hour:
 
 | Time | On screen | Say | What appears |
 |---|---|---|---|
-| 0:00 | `/p/hardik`, Talk tab, orb idle | "This is my Saya. One link, and it answers as me." | Orb pulses |
+| 0:00 | `/p/hardik`, Talk tab, orb idle | "This is my StandIn. One link, and it answers as me." | Orb pulses |
 | 0:02 | Press talk, speak Hinglish | "Hi, main Ravi bol raha hoon. Aapka rate kya hai, aur kal shaam ko call ho sakta hai?" | Transcript streams in mixed script |
-| 0:14 | Saya speaking | (silence) | Filler line at ~0.9 s, then the real answer in the cloned voice, naming a free slot and offering to book |
+| 0:14 | StandIn speaking | (silence) | Filler line at ~0.9 s, then the real answer in the cloned voice, naming a free slot and offering to book |
 | 0:26 | Same | "Haan, kar do. Mera email ravi@example.com hai." | `get_slots` then `book_meeting` pills under the reply |
-| 0:33 | Saya speaking | (silence) | "Ho gaya. Kal subah 10 baje ka meeting confirm hai." |
+| 0:33 | StandIn speaking | (silence) | "Ho gaya. Kal subah 10 baje ka meeting confirm hai." |
 | 0:38 | Studio → Bookings and Leads | "And the meeting is on the calendar, the lead is logged." | Booking row with the name and time, lead row with the email |
 | 0:42 | Stop | | |
 
@@ -236,7 +236,7 @@ Safety nets, all verified in Chrome with a fake microphone:
   full phrase, or type it in the chat tab.
 - **Spoken emails drift** (ravi@example.com came back as ravii@...). Type the address in the
   chat tab, or spell it slowly and check the lead row before cutting to Studio.
-- If the voice clone is unavailable, the Saya speaks in a stock Bulbul voice and says so.
+- If the voice clone is unavailable, the StandIn speaks in a stock Bulbul voice and says so.
   Never let the demo depend on the clone.
 
 ---
@@ -286,7 +286,7 @@ Stated plainly, because a judge should hear it from the repo and not from a ques
 
 - **No phone number.** Calling a real number would need Sarvam Voice Agents (Samvaad), which
   rents a number and replaces the orchestration here. Not built.
-- **No barge-in.** The Saya cannot be interrupted mid-sentence; the caller ends their own turn
+- **No barge-in.** The StandIn cannot be interrupted mid-sentence; the caller ends their own turn
   with the square button.
 - **A fresh clone seeds the demo persona with a stock Bulbul voice.** The voice id of a real
   clone lives in the database, not in the repo, so `scripts_clone_voice.py` with a sample is

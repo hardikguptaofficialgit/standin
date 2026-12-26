@@ -1,7 +1,7 @@
 services:
   api:
-    image: saya-api:staged
-    container_name: saya-api
+    image: standin-api:staged
+    container_name: standin-api
     restart: unless-stopped
     env_file:
       - .env
@@ -13,7 +13,7 @@ services:
     dns:
       - 1.1.1.1
     volumes:
-      - saya-data:/data
+      - standin-data:/data
     mem_limit: 2g
     healthcheck:
       test:
@@ -47,4 +47,4 @@ services:
         condition: service_healthy
 
 volumes:
-  saya-data:
+  standin-data:

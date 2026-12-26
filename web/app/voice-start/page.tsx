@@ -126,9 +126,9 @@ export default function VoiceStartPage() {
         </div>
 
         <header className="mt-10 max-w-2xl">
-          <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.02em]">Say who you are. Get a Saya.</h1>
+          <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.02em]">Say who you are. Get a StandIn.</h1>
           <p className="mt-3 text-[14.5px] leading-relaxed text-ink-soft">
-            Talk for twenty seconds about your work. Saya writes the profile, clones your voice from that same
+            Talk for twenty seconds about your work. StandIn writes the profile, clones your voice from that same
             clip, and answers the first question back in it. Nothing to type.
           </p>
           <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-ink-mute">
@@ -184,7 +184,7 @@ export default function VoiceStartPage() {
 
             {showHandle && (
               <label className="mt-3 block text-[12px] text-ink-soft">
-                Link name, optional. Yours would be sayalink/<span className="font-medium text-ink">{handle.trim() || "your-name"}</span>
+                Link name, optional. Yours would be standinlink/<span className="font-medium text-ink">{handle.trim() || "your-name"}</span>
                 <input value={handle} onChange={(event) => setHandle(event.target.value)} placeholder="your-name"
                   className="mt-1 h-9 w-full rounded-xl border border-rule bg-white px-3 text-[13px] outline-none" />
               </label>
@@ -195,7 +195,7 @@ export default function VoiceStartPage() {
                 <audio controls src={clipUrl.current} className="h-9 w-full" />
                 <button onClick={build} disabled={busy} className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-canvas disabled:opacity-50">
                   {busy ? <CircleNotch size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-                  {busy ? "Building" : "Build my Saya from this"}
+                  {busy ? "Building" : "Build my StandIn from this"}
                 </button>
               </div>
             )}
@@ -213,13 +213,13 @@ export default function VoiceStartPage() {
 
             <p className="mt-4 border-t border-rule pt-3 text-[11.5px] leading-relaxed text-ink-mute">
               Your clip goes to Sarvam's API, which transcribes it and builds the voice clone; the clone lives in your
-              account and you can replace it any time by recording again. If cloning is unavailable, your Saya still
+              account and you can replace it any time by recording again. If cloning is unavailable, your StandIn still
               works and speaks in a stock voice, and it says so rather than hiding it.
             </p>
 
             {!signedIn && (
               <p className="mt-3 rounded-xl border border-rule bg-white/70 px-3 py-2 text-[12.5px]">
-                <Link href="/login" className="underline">Sign in</Link> so this Saya is saved to your account.
+                <Link href="/login" className="underline">Sign in</Link> so this StandIn is saved to your account.
               </p>
             )}
             {error && (
@@ -291,7 +291,7 @@ export default function VoiceStartPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Link href={result.url} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Open my Saya <ArrowRight size={14} /></Link>
+                  <Link href={result.url} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-canvas">Open my StandIn <ArrowRight size={14} /></Link>
                   <Link href="/studio/persona" className="inline-flex h-9 items-center rounded-full border border-rule bg-white px-4 text-[13px]">Fix a field</Link>
                 </div>
                 <p className="text-[11px] text-ink-mute">{Object.entries(result.latency).map(([key, ms]) => `${key.replace("_ms", "")} ${ms}ms`).join(" · ")}</p>
