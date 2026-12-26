@@ -16,13 +16,6 @@ export function useOwner() {
   const [me, setMe] = useState<any>(null);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [loaded, setLoaded] = useState(false);
-  // One account can hold more than one persona. The selection lives in localStorage so a reload
-  // does not silently put the owner back on whichever persona happens to be first.
-  const [selectedId, setSelectedId] = useState<string>(() => (typeof window === "undefined" ? "" : localStorage.getItem("standin_persona") || ""));
-  const choosePersona = useCallback((id: string) => {
-    setSelectedId(id);
-    try { localStorage.setItem("standin_persona", id); } catch { /* private mode */ }
-  }, []);
   const reload = useCallback(async () => { const p = await api("/api/me/personas"); setPersonas(p); setLoaded(true); return p; }, []);
   const reloadMe = useCallback(async () => setMe(await api("/api/me")), []);
   useEffect(() => {
@@ -38,7 +31,5 @@ export function useOwner() {
       return reload();
     }).catch(() => toLogin(r));
   }, [r, reload]);
-  // With nothing chosen, the newest persona is the one they just made, not the oldest one.
-  const persona = personas.find((p) => p.id === selectedId) || personas[personas.length - 1];
-  return { me, setMe, reloadMe, personas, persona, choosePersona, reload, loaded };
+  return { me, setMe, reloadMe, personas, reload, loaded };
 }

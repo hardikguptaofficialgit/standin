@@ -33,7 +33,8 @@ const CAL_MSG: Record<string, string> = {
 
 export default function StudioLayout({ children }: { children: ReactNode }) {
   const r = useRouter(); const path = usePathname();
-  const { me, setMe, reloadMe, personas, persona, choosePersona, reload, loaded } = useOwner();
+  const { me, setMe, reloadMe, personas, reload, loaded } = useOwner();
+  const persona = personas[0];
   const { ov, loadOv } = useOverview(persona);
   const { toast, view } = useToasts();
   const [dirty, setDirty] = useState(false);
@@ -69,16 +70,6 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
             {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">StandIn</span></Link>}
             <button aria-label="Toggle sidebar" onClick={() => { setCollapsed(!collapsed); localStorage.setItem("standin_sidebar", collapsed ? "0" : "1"); }} className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft hover:bg-white/70"><SidebarSimple size={17} /></button>
           </div>
-          {personas.length > 1 && (
-            <div className={clsx("mt-1", collapsed && "px-0.5")}>
-              {!collapsed && <div className="px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.12em] text-ink-mute">Persona</div>}
-              <select value={persona?.id || ""} onChange={(e) => choosePersona(e.target.value)}
-                aria-label="Choose which persona you are editing"
-                className={clsx("w-full rounded-lg border border-rule bg-white/80 text-[12.5px] outline-none", collapsed ? "px-1 py-1" : "px-2 py-1.5")}>
-                {personas.map((item) => <option key={item.id} value={item.id}>{item.name || item.handle}</option>)}
-              </select>
-              {!collapsed && <Link href="/onboarding" className="mt-1 block px-2.5 text-[11.5px] text-ink-mute hover:text-ink">+ Another persona</Link>}
-            </div>)}
           <nav className="mt-2 flex flex-1 flex-col gap-0.5">
             {GROUPS.map((group, index) => (
               <div key={group} className={clsx(index > 0 && "mt-2 border-t border-rule/60 pt-2")}>
