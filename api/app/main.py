@@ -760,8 +760,16 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
             except Exception: detail = ""
         log.warning("calendar booking failed: %s status=%s body=%s", type(e).__name__,
                     getattr(response, "status_code", ""), detail)
+        # Temporary: the exact Google sentence, so the failure can be diagnosed from outside the
+        # Render log. Removed again as soon as the cause is known; it carries no token or address.
+        short = ""
+        try:
+            short = (json.loads(detail).get("error", {}) or {}).get("message", "") if detail else ""
+        except Exception:
+            short = ""
+        short = " ".join((short or detail or type(e).__name__).split())[:200]
         raise HTTPException(502, "The calendar could not confirm this booking. Please try again.",
-                            headers={"X-Calendar-Reason": calendar_svc.classify(e)})
+                            headers={"X-Calendar-Reason": calendar_svc.classify(e), "X-Calendar-Detail": short})
     st = dt.datetime.fromisoformat(start)
     booking = Booking(persona_id=p.id, conversation_id=b.conversation_id or "direct", guest_name=name, guest_email=email, start=start,
                       end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=topic, calendar_event_id=ev,
