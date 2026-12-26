@@ -640,10 +640,11 @@ export default function PublicPersona() {
               before: it sends a real request, and the chip only names a language an answer arrived in. */}
           <label className="flex shrink-0 items-center gap-1 rounded-full pl-1 text-[11.5px] text-ink-mute">
             <Languages size={13} />
+            <span className="hidden sm:inline">Answer in</span>
             <select value={(lang || "").split("-")[0]} onChange={(event) => { const choice = LANG_CHOICES.find(([code]) => code === event.target.value); if (choice) { askedFor.current = choice[0]; setMode("chat"); send(choice[2]); } }}
               aria-label={lang ? `Answering in ${LANG[lang] || lang}` : "Choose the language Saya answers in"}
               className="max-w-[104px] rounded-full bg-transparent py-1 pr-1 text-[11.5px] text-ink-soft outline-none">
-              <option value="">{lang ? "" : "Language"}</option>
+              <option value="">{lang ? "Any" : "any language"}</option>
               {[...LANG_CHOICES].sort((a, b) => { const own = (c: string) => ((p.languages || []).includes(c) || (p.languages || []).includes(`${c}-IN`) ? 0 : 1); return own(a[0]) - own(b[0]); }).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
             </select>
           </label>
@@ -670,8 +671,8 @@ export default function PublicPersona() {
         </div>
       </div>
       <div className="reveal mx-auto grid w-[min(1320px,calc(100%-1.5rem))] gap-3 pt-3 lg:h-[calc(100dvh-3rem)] lg:min-h-0 lg:grid-cols-[296px_minmax(0,1fr)] lg:overflow-hidden">
-        <aside data-lenis-prevent="true" className="saya-scrollbar order-2 space-y-3 lg:order-1 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
-          <div className="glass p-5">
+        <aside data-lenis-prevent="true" className="saya-scrollbar glass order-2 divide-y divide-rule overflow-hidden lg:order-1 lg:min-h-0 lg:h-full lg:overflow-y-scroll lg:pr-2 [touch-action:pan-y]" onWheel={(event) => event.stopPropagation()}>
+          <div className="p-5">
             <div className="flex items-center gap-3">
               {avatarImage
                 ? <ProfileAvatar seed={p.name} image={avatarImage} size={56} alt={`${p.name}'s profile`} className="clay-sm shrink-0 ring-2 ring-white/70" />
@@ -690,33 +691,32 @@ export default function PublicPersona() {
             {p.bio && <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-relaxed text-ink-soft">{p.bio}</p>}
             {p.rates && <div className="clay-pressed mt-3 px-3 py-2.5 text-[13px]"><div className="eyebrow mb-0.5">Rates</div>{p.rates}</div>}
           </div>
-          {p.links.length > 0 && <div className="glass space-y-1 p-3">
+          {p.links.length > 0 && <div className="space-y-1 p-3">
             {p.links.map((l) => (
               <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="group flex min-h-10 items-center justify-between gap-3 rounded-xl border border-rule/70 bg-white/65 px-3 py-2 text-[13px] text-ink transition-colors hover:bg-white">
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{linkLabel(l)}</span><ArrowUpRight size={14} className="shrink-0 text-ink-mute group-hover:text-ink" />
               </a>))}
           </div>}
-          <div className="glass p-4">
+          <div className="p-4">
             <div className="eyebrow mb-2">What Saya knows</div>
             <p className="text-[12.5px] leading-relaxed text-ink-soft">{knows.length ? <>Only what {first} put here: {knows.join(", ")}.</> : <>Only what {first} put here. There is not much on this page yet, so it will say so rather than guess.</>}</p>
-            <div className="mt-3 space-y-1.5 border-t border-rule pt-3 text-[12px] leading-snug text-ink-mute">
+            <div className="mt-3 space-y-1.5 text-[12px] leading-snug text-ink-mute">
               <p className="flex gap-1.5"><Check size={12} className="mt-0.5 shrink-0 text-ink-mute" />It says so when it does not know, instead of guessing.</p>
               <p className="flex gap-1.5"><Check size={12} className="mt-0.5 shrink-0 text-ink-mute" />It books nothing until you pick a time and confirm it.</p>
             </div>
           </div>
-          {p.faqs?.[0]?.a && <div className="glass p-4">
+          {p.faqs?.[0]?.a && <div className="p-4">
             <div className="eyebrow mb-2">A real answer</div>
-            <p className="text-[12.5px] font-medium leading-snug text-ink">&ldquo;{p.faqs[0].q}&rdquo;</p>
-            <p className="mt-1 line-clamp-5 text-[13px] leading-relaxed text-ink-soft">{p.faqs[0].a}</p>
+            <p className="text-[12px] font-medium uppercase tracking-[0.06em] leading-snug text-ink-mute">&ldquo;{p.faqs[0].q}&rdquo;</p>
+            <p className="mt-1.5 line-clamp-6 text-[14px] leading-relaxed text-ink">{p.faqs[0].a}</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <button onClick={() => { setMode("chat"); send(p.faqs[0].q); }} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-canvas">Ask it yourself</button>
               {p.has_voice && <button onClick={() => setMode("voice")} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-rule bg-white px-3 text-[12px] font-medium"><AudioLines size={12} />Talk instead</button>}
             </div>
           </div>}
-          {p.faqs.length === 0 && <div className="glass p-4"><div className="eyebrow mb-2">Try asking</div>
+          {p.faqs.length === 0 && <div className="p-4"><div className="eyebrow mb-2">Try asking</div>
             <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{askable.slice(0, 3).map((q) => <button key={q} onClick={() => { setMode("chat"); send(q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{q}</button>)}</div></div>}
-          {p.faqs.length > 0 && mode !== "voice" && <div className="glass p-4"><div className="eyebrow mb-2">Ask me</div>
-            <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-1">{p.faqs.slice(0, 4).map((f) => <button key={f.q} onClick={() => { setMode("chat"); send(f.q); }} className="rounded-full border border-rule/70 bg-white/60 px-3 py-1.5 text-left text-[12.5px] text-ink-soft hover:bg-white hover:text-ink lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2.5 lg:text-[13px]">{f.q}</button>)}</div></div>}
+          
         </aside>
 
         <section className="glass order-1 hidden min-h-0 min-w-0 flex-col p-2 lg:order-2 lg:flex lg:h-full">
