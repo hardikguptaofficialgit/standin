@@ -676,7 +676,12 @@ def public_book(handle: str, b: DirectBook, s=Depends(db)):
     s.add(Booking(persona_id=p.id, conversation_id=b.conversation_id or "direct", guest_name=name, guest_email=email, start=start,
                   end=(st + dt.timedelta(minutes=dur)).isoformat()[:16], topic=topic, calendar_event_id=ev))
     s.add(Lead(persona_id=p.id, conversation_id=b.conversation_id or "direct", name=name, contact=email, intent=topic or "Booked a meeting"))
-    s.commit(); return {"booked": True, "label": calendar_svc.label(st), "minutes": dur, "meet": getattr(cal, "meet_link", "")}
+    s.commit()
+    # "On the calendar" is only true when a real Google event exists. With no connected calendar the
+    # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
+    # on a calendar that never saw it.
+    return {"booked": True, "label": calendar_svc.label(st), "minutes": dur, "meet": getattr(cal, "meet_link", ""),
+            "on_calendar": not str(ev).startswith("mock-")}
 
 LANG_NAMES = {"hinglish": "Hinglish: Hindi and English mixed, written ONLY in Latin script (e.g. \"Haan, main free hoon, kal 10 baje call kar lete hain\"). Never Devanagari, never pure English",
               "hi-IN": "Hindi in Devanagari script", "ta-IN": "Tamil", "te-IN": "Telugu",
@@ -929,7 +934,8 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         if conv.visitor_name in ("", "Visitor", "Voice caller") and guest_name: conv.visitor_name = guest_name
         if not s.scalar(select(Lead).where(Lead.conversation_id == conv.id)):  # a booking is always a lead
             s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=guest_name, contact=guest_email, intent=args.get("topic") or "Booked a meeting"))
-        s.commit(); return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur, "timezone": "Asia/Kolkata", "calendar_event_id": ev}
+        s.commit(); return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur,
+                             "timezone": "Asia/Kolkata", "calendar_event_id": ev, "on_calendar": not str(ev).startswith("mock-")}
     if name == "capture_lead":
         s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=args.get("name", ""), contact=args.get("contact", ""), intent=args.get("intent", "")))
         if conv.visitor_name in ("", "Visitor", "Voice caller") and args.get("name"): conv.visitor_name = args["name"][:60]

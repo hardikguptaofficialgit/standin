@@ -579,7 +579,7 @@ export default function PublicPersona() {
     setMsgs((messages) => [...messages, { role: "visitor", text: `I’d like to book ${slot.say}.` }]);
     try {
       const result = await api(`/api/p/${handle}/book`, { method: "POST", body: JSON.stringify({ start: slot.start, name: details.name, email: details.email, topic: details.topic, conversation_id: cid }) });
-      setMsgs((messages) => [...messages, { role: "persona", text: `Your meeting is confirmed for ${result.label} (${result.minutes} min).`, tools: [{ name: "book_meeting", result: { booked: true } }] }]);
+      setMsgs((messages) => [...messages, { role: "persona", text: `Your meeting is confirmed for ${result.label} (${result.minutes} min).`, tools: [{ name: "book_meeting", result: { booked: true, on_calendar: result.on_calendar !== false } }] }]);
       setBookingDraft(null);
     } catch (error: any) {
       setMsgs((messages) => [...messages, { role: "persona", text: error?.message || "I couldn’t confirm that time. Please choose another available slot." }]);
@@ -700,6 +700,7 @@ export default function PublicPersona() {
                   {m.role === "owner" && <div className="mb-0.5 text-[11px] font-medium text-peach-deep">{p.name} (live)</div>}
                   <div className={m.role === "visitor" ? "rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-[13.5px] leading-relaxed text-canvas" : "hairline whitespace-pre-wrap rounded-2xl rounded-bl-md px-3.5 py-2 text-[13.5px] leading-relaxed"} style={m.role === "visitor" ? {} : { background: m.role === "owner" ? "#f8dacb" : "#fbfbfd" }}>{m.text}</div>
                   {m.role === "persona" && sourceLine(m.sources) && <div className="mt-1.5 text-[11.5px] text-ink-mute">{sourceLine(m.sources)}</div>}
+                  {m.role === "persona" && (m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.booked) && <div className="mt-1.5 text-[11.5px] text-ink-mute">{(m.tools || []).some((t: any) => t.name === "book_meeting" && t.result?.on_calendar) ? `On ${first}\u2019s calendar` : `Saved in ${first}\u2019s StandIn`}</div>}
                   {m.tools && m.tools.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{m.tools.map((t, j) => { const [l, I, tone] = TOOL_LABEL[t.name] || [t.name, Search, "white"]; return <Pill key={j} tone={tone}><I size={11} />{l}</Pill>; })}</div>}
                   {i === latestAvailabilityIndex && !bookingDraft && !bookingComplete && (m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : []).length > 0 && <SlotPicker slots={(m.tools || []).flatMap((t) => t.name === "check_availability" ? (t.result?.slots || []) : [])} onConfirm={chooseSlot} disabled={busy} />}
                 </div>
@@ -950,14 +951,14 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
   const [day, setDay] = useState("");
   const [pick, setPick] = useState("");
   const [f, setF] = useState({ name: "", email: "", topic: "" });
-  const [state, setState] = useState<{ busy?: boolean; err?: string; done?: string }>({});
+  const [state, setState] = useState<{ busy?: boolean; err?: string; done?: string; onCalendar?: boolean }>({});
   const load = () => { setLoading(true); return api(`/api/p/${handle}/slots?days=14`).then((d) => { setData(d); setDay(d.slots[0]?.start.slice(0, 10) || ""); try { sessionStorage.setItem(cacheKey, JSON.stringify(d)); } catch {} }).catch(() => { if (!data) setData({ minutes: 30, slots: [] }); }).finally(() => setLoading(false)); };
   useEffect(() => { load(); }, [handle]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = Array.from(new Set((data?.slots || []).map((s) => s.start.slice(0, 10))));
   const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + "T12:00:00").toLocaleDateString("en-IN", o);
   async function book(e: React.FormEvent) {
     e.preventDefault(); setState({ busy: true });
-    try { const r = await api(`/api/p/${handle}/book`, { method: "POST", body: JSON.stringify({ start: pick, ...f, conversation_id: conversationId }) }); setState({ done: r.label }); }
+    try { const r = await api(`/api/p/${handle}/book`, { method: "POST", body: JSON.stringify({ start: pick, ...f, conversation_id: conversationId }) }); setState({ done: r.label, onCalendar: r.on_calendar !== false }); }
     catch (x: any) { setState({ err: String(x?.message || "Could not book.") }); load(); setPick(""); }
   }
   if (!data) return <div className="grid flex-1 place-items-center"><div className="text-center"><div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-rule border-t-ink" /><p className="mt-2 text-[12px] text-ink-mute">Checking available times…</p></div></div>;
@@ -968,14 +969,17 @@ function BookPanel({ handle, first, conversationId }: { handle: string; first: s
       <div className="w-full max-w-[400px]">
         <div className="flex items-center gap-2.5">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-mint text-mint-deep"><Check size={16} weight="bold" /></span>
-          <div><h3 className="display text-[20px] leading-tight">You&rsquo;re booked.</h3>
-            <p className="text-[12.5px] text-ink-soft">{f.email ? `Details are in your calendar file below.` : "Save the time below."}</p></div>
+          <div><h3 className="display text-[20px] leading-tight">{state.onCalendar ? "You\u2019re booked." : "Your time is saved."}</h3>
+            <p className="text-[12.5px] text-ink-soft">{state.onCalendar
+              ? (f.email ? "Details are in your calendar file below." : "Save the time below.")
+              : `${first}\u2019s StandIn has this time. Keep the calendar file below as your own copy.`}</p></div>
         </div>
         <dl className="mt-3 divide-y divide-rule/70 rounded-2xl border border-rule/70 bg-white/70 text-[13px]">
           <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">When</dt>
             <dd className="text-right font-medium">{from ? `${fmtLocalDay(from)}, ${fmtLocalTime(from)} ${zoneLabel(from)}` : state.done}
               {from && !inIst(from) && <span className="block text-[11.5px] font-normal text-ink-mute">Hardik&rsquo;s calendar says {state.done}</span>}</dd></div>
           <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">For</dt><dd className="font-medium tnum">{data.minutes} minutes</dd></div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">Where</dt><dd className="text-right font-medium">{state.onCalendar ? `On ${first}\u2019s calendar` : `In ${first}\u2019s StandIn`}</dd></div>
           <div className="flex items-baseline justify-between gap-3 px-3 py-2"><dt className="text-ink-mute">With</dt>
             <dd className="max-w-[62%] text-right font-medium">{first}{f.email && <span className="block truncate text-[11.5px] font-normal text-ink-mute">{f.email}</span>}</dd></div>
         </dl>
