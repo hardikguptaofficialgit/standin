@@ -41,16 +41,13 @@ export default function CallPath() {
           const x = i * (COL + GAP);
           return (
             <g key={node.n}>
-              <line x1={x} y1="56" x2={x + COL} y2="56" stroke={INK} strokeWidth="1" />
+              <line x1={x} y1="56" x2={x + COL + (i < NODES.length - 1 ? GAP : 0)} y2="56" stroke={INK} strokeWidth="1" opacity={i < NODES.length - 1 ? 0.35 : 1} />
               <text x={x} y="74" fontFamily={mono} fontSize="9.5" letterSpacing="0.08em" fill={MUTE}>{node.n} {node.key.toUpperCase()}</text>
               <text x={x} y="96" fontFamily={sans} fontSize="13.5" fill={INK}>{node.name}</text>
               <text x={x} y="114" fontFamily={mono} fontSize="10" fill={MUTE}>{node.a}</text>
               <text x={x} y="128" fontFamily={mono} fontSize="10" fill={MUTE}>{node.b}</text>
               {i < NODES.length - 1 && (
-                <g stroke={MUTE} strokeWidth="1" fill="none">
-                  <line x1={x + COL + 5} y1="90" x2={x + COL + GAP - 8} y2="90" />
-                  <polyline points={`${x + COL + GAP - 12},86 ${x + COL + GAP - 7},90 ${x + COL + GAP - 12},94`} />
-                </g>
+                <polyline points={`${x + COL + GAP - 11},52 ${x + COL + GAP - 5},56 ${x + COL + GAP - 11},60`} stroke={INK} strokeWidth="1" fill="none" />
               )}
             </g>
           );
@@ -62,11 +59,11 @@ export default function CallPath() {
       </svg>
 
       {/* Phone: the same five steps, top to bottom. */}
-      <svg viewBox="0 0 340 420" role="img" aria-label="The call path: microphone, Sarvam speech to text, Sarvam 105B, Sarvam speech, speaker" className="w-full sm:hidden">
+      <svg viewBox="0 0 340 470" role="img" aria-label="The call path: microphone, Sarvam speech to text, Sarvam 105B, Sarvam speech, speaker" className="w-full sm:hidden">
         <text x="0" y="10" fontFamily={mono} fontSize="9.5" letterSpacing="0.08em" fill={MUTE}>FIRST SOUND ≈ 1.5 S</text>
-        <line x1="5" y1="30" x2="5" y2="372" stroke={RULE} strokeWidth="1" />
+        <line x1="5" y1="30" x2="5" y2="418" stroke={RULE} strokeWidth="1" />
         {NODES.map((node, i) => {
-          const y = 40 + i * 78;
+          const y = 40 + i * 76;
           return (
             <g key={node.n}>
               <circle cx="5" cy={y} r="3" fill={INK} />
@@ -77,7 +74,7 @@ export default function CallPath() {
             </g>
           );
         })}
-        <text x="0" y="400" fontFamily={mono} fontSize="9.5" fill={MUTE}>SENTENCE 1 PLAYS WHILE 2 IS WRITTEN</text>
+        <text x="0" y="452" fontFamily={mono} fontSize="9.5" fill={MUTE}>SENTENCE 1 PLAYS WHILE 2 IS WRITTEN</text>
       </svg>
     </div>
   );
