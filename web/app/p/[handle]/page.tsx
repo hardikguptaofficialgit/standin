@@ -674,15 +674,13 @@ export default function PublicPersona() {
               </div>
               {/* Topics, not pills: four real subjects a visitor can open, ordered by how often they
                   were actually asked when the server says so. */}
-              <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {topicCards.map((topic, index) => (
+              <div className="mt-5 divide-y divide-rule/60 border-y border-rule/60">
+                {topicCards.map((topic) => (
                   <button key={topic.text} onClick={() => send(topic.text)}
-                    className={`group flex min-h-[70px] flex-col justify-between gap-2 rounded-2xl border border-rule/70 bg-white/70 px-3.5 py-3 text-left transition-colors hover:border-rule hover:bg-white ${topicCards.length % 2 === 1 && index === topicCards.length - 1 ? "sm:col-span-2" : ""}`}>
-                    <span className="text-[13px] leading-snug text-ink">{topic.text}</span>
-                    <span className="flex items-center justify-between gap-2 text-[11px] text-ink-mute">
-                      <span>{(topic.asked_count || 0) > 1 ? `asked ${topic.asked_count} times` : ""}</span>
-                      <ArrowUpRight size={13} className="shrink-0 group-hover:text-ink" />
-                    </span>
+                    className="group flex min-h-[46px] w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-white/60">
+                    <span className="min-w-0 flex-1 text-[13.5px] leading-snug text-ink">{topic.text}</span>
+                    {(topic.asked_count || 0) > 1 && <span className="shrink-0 text-[11px] text-ink-mute tnum">{topic.asked_count}x</span>}
+                    <ArrowUpRight size={13} className="shrink-0 text-ink-mute group-hover:text-ink" />
                   </button>))}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -768,12 +766,12 @@ export default function PublicPersona() {
     <main className="relative min-h-screen pb-24 lg:h-dvh lg:overflow-hidden lg:pb-0">
       <Backdrop />
       <div className="sticky top-0 z-30 border-b border-rule bg-canvas/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 w-[min(1040px,calc(100%-2rem))] items-center justify-between">
+        <div className="mx-auto flex h-14 w-[min(1320px,calc(100%-1.5rem))] items-center justify-between">
           <Logo />
           <span className="flex items-center gap-1.5">
             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(share); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } catch { /* clipboard can be blocked */ } }}
-              className="mr-2 hidden items-center gap-1 rounded-full border border-rule/70 bg-white/70 px-2.5 py-1 font-mono text-[11.5px] text-ink-soft transition hover:bg-white hover:text-ink sm:flex">
-              /p/{p.handle}{copied ? <Check size={11} weight="bold" className="text-mint-deep" /> : <span className="text-[10px] text-ink-mute">copy</span>}
+              className="mr-2 hidden items-center gap-1.5 rounded-full border border-rule/70 bg-white/70 px-3 py-1 text-[11.5px] text-ink-soft transition hover:bg-white hover:text-ink sm:flex">
+              {copied ? <><Check size={11} weight="bold" className="text-mint-deep" />Copied</> : <>Copy link</>}
             </button>
             {[["linkedin", "LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url="], ["x", "X", "https://x.com/intent/post?url="], ["whatsapp", "WhatsApp", "https://wa.me/?text="]].map(([k, n, u]) => (
               <a key={k} aria-label={`Share on ${n}`} target="_blank" rel="noreferrer" href={u + encodeURIComponent(share)} className="hairline grid h-7 w-7 place-items-center rounded-full bg-white/80 hover:bg-white"><Image src={`/brands/${k}.svg`} alt="" width={13} height={13} /></a>
@@ -800,7 +798,7 @@ export default function PublicPersona() {
             </div>
             <button onClick={() => setMode("book")} className="mt-3 hidden h-9 w-full items-center justify-center gap-2 rounded-full bg-ink text-[13px] font-medium text-canvas hover:bg-ink-soft lg:flex"><CalendarCheck size={14} />Book a call</button>
             {p.bio && <p className="mt-4 border-t border-rule pt-4 text-[13px] leading-[1.65] text-ink-soft">{p.bio}</p>}
-            {p.rates && <div className="clay-pressed mt-3 px-3 py-2.5 text-[13px]"><div className="eyebrow mb-0.5">Rates</div>{p.rates}</div>}
+            {p.rates && <div className="mt-3.5"><div className="eyebrow">Rates</div><p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">{p.rates}</p></div>}
           </div>
           {p.links.length > 0 && <div className="divide-y divide-rule/60">
             {p.links.map((l) => isAddressable(l.url) ? (
@@ -823,7 +821,7 @@ export default function PublicPersona() {
           </div>
           {p.faqs?.[0]?.a && <div className="p-4">
             <div className="eyebrow mb-2">A real answer</div>
-            <p className="text-[12px] font-medium uppercase tracking-[0.06em] leading-snug text-ink-mute">&ldquo;{p.faqs[0].q}&rdquo;</p>
+            <p className="text-[13px] font-medium leading-snug text-ink">&ldquo;{p.faqs[0].q}&rdquo;</p>
             <p className="mt-1.5 line-clamp-6 text-[14px] leading-relaxed text-ink">{p.faqs[0].a}</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <button onClick={() => { setMode("chat"); send(p.faqs[0].q); }} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-medium text-canvas">Ask it yourself</button>
@@ -871,8 +869,8 @@ export default function PublicPersona() {
                 floating icon a visitor has to guess at. Each action opens the same surface as desktop. */}
             <div className="mx-auto flex max-w-[520px] items-center gap-2">
               <button type="button" onClick={() => { setMode("voice"); setMobileMode("voice"); }}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ink text-[13.5px] font-medium text-canvas active:scale-[.99]">
-                <AudioLines size={15} />Talk to {first}&rsquo;s StandIn
+                className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink text-[13.5px] font-medium text-canvas active:scale-[.99]">
+                <AudioLines size={15} className="shrink-0" /><span className="truncate">Talk to {first}</span>
               </button>
               <button type="button" onClick={() => { setMode("chat"); setMobileMode("chat"); }}
                 className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-rule bg-white/80 px-4 text-[13px] font-medium text-ink"><MessageSquare size={14} />Chat</button>
