@@ -35,10 +35,6 @@ const LANG_CHOICES: [string, string, string][] = [
 // The chip only ever claims a language the answer actually arrived in.
 const SCRIPT: Record<string, RegExp> = { hi: /[\u0900-\u097F]/, mr: /[\u0900-\u097F]/, bn: /[\u0980-\u09FF]/, ta: /[\u0B80-\u0BFF]/, te: /[\u0C00-\u0C7F]/, kn: /[\u0C80-\u0CFF]/, ml: /[\u0D00-\u0D7F]/, gu: /[\u0A80-\u0AFF]/, pa: /[\u0A00-\u0A7F]/ };
 const answeredIn = (text: string, code: string) => { if (!text) return false; if (code === "en") return !/[\u0900-\u0D7F]/.test(text); const re = SCRIPT[code]; return re ? re.test(text) : false; };
-// Saya is told to say it does not know rather than guess. When that is what came back, the visitor
-// gets one way forward instead of a dead end. The offer is phrased as an offer, so it stays true
-// even if the answer was partial.
-const LOOKS_UNANSWERED = /(\b(?:i (?:do not|don't) know|i (?:am|'m) not sure|i (?:do not|don't) have (?:that|this|any)|i (?:could not|couldn't) find|not (?:sure|certain)|no information)\b|नहीं पता|जानकारी नहीं|पता नहीं|mujhe nahi pata|pata nahi)/i;
 // A source is named only when the server says the answer used it, never because it was fetched.
 // Retrieval always returns a few chunks; naming one of those would credit a source the answer did
 // not lean on. The label is the visitor's words for it, not the chunk id.
@@ -218,10 +214,10 @@ export default function PublicPersona() {
           else if (event.type === "text") { setStatus((current) => current && current.label === "Writing" ? current : { label: "Writing the answer", since: current?.since || performance.now() }); setMsgs((messages) => { const next = [...messages]; const index = next.findIndex((message) => message.id === streamId); if (index < 0) return next; next[index] = { ...next[index], text: `${next[index].text}${event.delta}` }; return next; }); }
           else if (event.type === "tool") { tools = [...tools, { name: event.name, result: event.result }]; setStatus((current) => ({ label: event.name === "check_availability" ? "Checking the calendar" : event.name === "book_meeting" ? "Booking the meeting" : "Saving your details", since: current?.since || performance.now() })); }
           else if (event.type === "done") {
-            // The server decides whether an answer was a non-answer: the flag is set by the same code
-            // that writes the instruction to say so, so the two cannot drift apart. The phrase list is
-            // only a fallback for a server that does not send the flag yet.
-            const unanswered = typeof event.unanswered === "boolean" ? event.unanswered : LOOKS_UNANSWERED.test(event.reply || "");
+            // The server decides whether an answer was a non-answer, in the same code that writes the
+            // instruction to say so. The page does not read the wording: a prompt change would make a
+            // phrase list stop matching, and nothing on screen would look wrong.
+            const unanswered = event.unanswered === true;
             setStatus(null); if (!event.takeover && unanswered) setAskHardik({ q: t, state: "offer" }); if (askedFor.current) { const code = askedFor.current; askedFor.current = ""; setLang(answeredIn(event.reply || "", code) ? code : ""); } setCid(event.conversation_id || cid); setHuman(event.takeover); updateReply(event.reply || "", event.tools || tools, Array.isArray(event.sources) ? event.sources : []); if (event.tools?.some((tool: any) => tool.name === "book_meeting" && tool.result?.booked)) setBookingDraft(null); const elapsed = performance.now() - requestStarted; if (elapsed >= 4500) window.dispatchEvent(new CustomEvent("saya:latency", { detail: { ms: Math.round(elapsed), mode: "chat" } }));  }
           else if (event.type === "error") throw new Error(event.message || "The conversation could not be reached.");
         }
