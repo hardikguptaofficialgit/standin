@@ -117,6 +117,10 @@ export default function PublicPersona() {
   // A call can end because the server ended it - the time limit or a long silence - and it says why in
   // its own words. The page shows that sentence as it arrives instead of inventing a limit of its own.
   const [callEnded, setCallEnded] = useState<{ reason?: string; notice?: string } | null>(null);
+  // A turn that runs long gets three plain words in the row the visitor is already watching. Not a
+  // banner, not a colour change, and not a claim that anything is wrong.
+  const [slowTurn, setSlowTurn] = useState(false);
+  const slowTurnTimer = useRef<number | null>(null);
   const barge = useRef<{ stop: () => void } | null>(null);
   const stopPlayback = useRef<(() => void) | null>(null);
   const interrupted = useRef(false);
@@ -199,6 +203,9 @@ export default function PublicPersona() {
     const streamId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
     setMsgs((m) => [...m, { role: "visitor", text: t }, { role: "persona", text: "", id: streamId }]); setText(""); setBusy(true); setFailed(null); setAskHardik(null);
     setStatus({ label: "Thinking", since: performance.now() });
+    setSlowTurn(false);
+    if (slowTurnTimer.current) window.clearTimeout(slowTurnTimer.current);
+    slowTurnTimer.current = window.setTimeout(() => setSlowTurn(true), 4500);
     try {
       const response = await fetch(`${API}/api/p/${handle}/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json", ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: JSON.stringify({ text: t, conversation_id: cid }) });
       if (!response.ok || !response.body) throw new Error("The conversation could not be reached.");
@@ -227,7 +234,7 @@ export default function PublicPersona() {
       setFailed({ text: t });
       setMsgs((messages) => messages.filter((message) => !(message.id === streamId && !message.text)));
     }
-    finally { setBusy(false); setStatus(null); }
+    finally { setBusy(false); setStatus(null); setSlowTurn(false); if (slowTurnTimer.current) { window.clearTimeout(slowTurnTimer.current); slowTurnTimer.current = null; } }
   }
 
   async function askTheOwner() {
@@ -692,6 +699,7 @@ export default function PublicPersona() {
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-rule border-t-ink" />
               {status?.label || "Thinking"}
               {status ? <span className="tnum text-ink-mute">{Math.max(0, Math.round((performance.now() - status.since) / 1000))}s</span> : null}
+              {slowTurn && <span className="text-ink-soft">slower than usual</span>}
             </div>)}
           {failed && !busy && (
             <div className="hairline flex w-fit items-center gap-2 rounded-2xl bg-white/80 px-3.5 py-2.5 text-[12.5px]">
