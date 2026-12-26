@@ -34,7 +34,7 @@ services:
       - key: NEXT_PUBLIC_API_URL
         value: https://standin-api-gb6v.onrender.com
       - key: NEXT_PUBLIC_PUBLIC_ORIGIN
-        value: ""
+        value: https://standin-web-izok.onrender.com
 
 databases:
   - name: standin-db
