@@ -64,7 +64,7 @@ export default function ClayLanding() {
           </p>
         </div>
         <div className="clay p-5 sm:p-7">
-          <VoiceOrb className="mx-auto block w-full max-w-[340px]" />
+          <VoiceOrb label="A sphere drawn in black halftone dots, lit from the upper left" className="mx-auto block w-full max-w-[340px]" />
           <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-rule pt-3">
             <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-mute">One object, drawn in dots</p>
             <p className="font-mono text-[10.5px] text-ink-mute">no gradient</p>
@@ -124,6 +124,26 @@ export default function ClayLanding() {
           </div>
           <figure className="clay w-full max-w-[320px] justify-self-start overflow-hidden p-2 lg:justify-self-end">
             <Image src="/images/persona-top-390.png" alt="The top of Hardik's StandIn page at phone width: name, headline, languages and bio." width={390} height={318} className="block w-full rounded-[10px]" />
+          </figure>
+        </div>
+      </section>
+
+      <section className={`${W} border-t border-rule py-14`}>
+        <h2 className="display text-[24px] sm:text-[28px]">The control, in its four states</h2>
+        <p className="mt-2 max-w-[54ch] text-[13.5px] leading-relaxed text-ink-soft">
+          The same component the profile page now uses, at 136 px, and at 56 px, which is the size
+          that decides whether it reads as a button or as decoration.
+        </p>
+        <div className="mt-7 flex flex-wrap items-end gap-x-8 gap-y-6">
+          {([["idle", 0], ["listening", 0.55], ["thinking", 0], ["speaking", 0.8]] as [("idle" | "listening" | "thinking" | "speaking"), number][]).map(([st, lv]) => (
+            <figure key={st} className="text-center">
+              <VoiceOrb size={136} state={st} level={lv} />
+              <figcaption className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-mute">{st}</figcaption>
+            </figure>
+          ))}
+          <figure className="text-center">
+            <VoiceOrb size={56} state="listening" level={0.5} />
+            <figcaption className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-mute">56 px, listening</figcaption>
           </figure>
         </div>
       </section>

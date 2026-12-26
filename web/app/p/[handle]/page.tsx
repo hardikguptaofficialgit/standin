@@ -7,6 +7,7 @@ import { ArrowUpRight, Check, Clock, Translate as Languages, Microphone as Mic, 
 import { api, API, connectWs, Persona, ACCENTS, encodeWav, token } from "@/lib/api";
 import { Backdrop, Logo, Pill, StandInLoader } from "@/components/ui";
 import { Orb } from "@/components/Orb";
+import VoiceOrb from "@/components/VoiceOrb";
 import { ProfileAvatar, profileAvatarUrl } from "@/components/ProfileAvatar";
 
 type Msg = { role: "visitor" | "persona" | "owner"; text: string; tools?: any[]; id?: string; sources?: { id?: string; used?: boolean }[] };
@@ -535,7 +536,6 @@ export default function PublicPersona() {
   // One identity on the page: the product's drawn mark lives in the header, and the persona is a
   // monogram (or the owner's own photo). No second brand, and no generic silhouette either.
   const avatarImage = p.avatar_url ? `${API}${p.avatar_url}` : "";
-  const orbFill = accent.soft;
   const share = typeof window !== "undefined" ? window.location.href : "";
   const spoken = (p.languages || []).map((code) => LANG[code] || LANG[`${code}-IN`] || code).filter(Boolean);
   // The call limits are the server's, read from the same config the watchdog enforces. The numbers
@@ -595,7 +595,7 @@ export default function PublicPersona() {
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-2">
-            <Orb size={136} state={orb} level={level} color={orbFill} deep={accent.deep} initials={initials} image={avatarImage || undefined} />
+            <VoiceOrb size={136} state={orb} level={level} />
             <div className="text-center">
               <div className="display text-[19px] leading-tight">{{ idle: callActive.current ? "Your turn" : `Talk to ${first}'s StandIn`, listening: "Listening", thinking: "Thinking", speaking: `${first}'s StandIn is speaking` }[orb]}</div>
               <div className="mx-auto mt-1 max-w-[330px] text-[12.5px] leading-relaxed text-ink-soft">
