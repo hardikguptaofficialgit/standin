@@ -280,6 +280,9 @@ export default function PublicPersona() {
             const m = JSON.parse(ev.data);
             if (m.type === "final" && m.text) heard.text = m.text;
             else if (m.type === "partial" && m.text) { heard.partial = m.text; setNote(`"${m.text}"`); }
+            // The silence watchdog runs on this socket, because this is the socket that hears the
+            // microphone. It sends the same call_ended shape the voice stream uses.
+            else if (m.type === "call_ended") { setCallEnded({ reason: m.reason, notice: m.notice }); endCall(); }
           } catch { /* ignore malformed frames */ }
         };
         pcmCtx = new AudioContext({ sampleRate: 16000 });
