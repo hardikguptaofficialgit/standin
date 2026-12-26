@@ -4,7 +4,6 @@ import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { API } from "@/lib/api";
 import { Backdrop, Logo } from "@/components/ui";
-import { ModelStack } from "@/components/ModelStack";
 
 function Login() {
   const r = useRouter(); const sp = useSearchParams();
@@ -26,9 +25,8 @@ function Login() {
           {sp.get("mock") && <p className="mt-2 text-center text-[12px] text-peach-deep">Google sign-in is not configured yet. Check the app&apos;s OAuth settings.</p>}
           <p className="mt-5 text-center text-[11.5px] text-ink-mute">Secure sign-in · No card required while in beta</p>
         </div>
-        <div className="mt-6 space-y-2 text-center text-[12px] text-ink-mute">
-          <p>Voice cloning built in</p>
-          <ModelStack compact />
+        <div className="mt-6 space-y-1.5 text-center text-[12px] text-ink-mute">
+          <p>Speech to text, speech and the conversation all run on Sarvam: Saaras, Bulbul and 105B.</p>
         </div>
       </div>
     </main>
