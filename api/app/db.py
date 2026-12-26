@@ -120,6 +120,25 @@ class Lead(Base):
     intent: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 
+class UnansweredQuestion(Base):
+    """A question a visitor asked that the persona could not answer.
+
+    Written from the public page, so every field here is visitor-controlled: the text is
+    redacted and length-capped before it is stored, and the row is the only thing the owner
+    reads back.
+    """
+    __tablename__ = "unanswered_questions"
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
+    persona_id: Mapped[str] = mapped_column(ForeignKey("personas.id"), index=True)
+    conversation_id: Mapped[str] = mapped_column(String, default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    text_norm: Mapped[str] = mapped_column(String, default="", index=True)
+    language: Mapped[str] = mapped_column(String, default="")
+    status: Mapped[str] = mapped_column(String, default="open")
+    asked_count: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+    last_asked_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
+
 class Booking(Base):
     __tablename__ = "bookings"
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)

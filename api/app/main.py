@@ -6,7 +6,7 @@ import re
 import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid
 from collections import defaultdict
 import httpx
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, WebSocket, WebSocketDisconnect, Depends
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, field_validator
@@ -14,7 +14,7 @@ from sqlalchemy import select
 from . import config, rag, llm, voice, calendar_svc, storage, language
 from . import sarvam_ai, voice_first, vision_docs, debrief
 from .answer_style import tidy
-from .db import SessionLocal, Owner, Persona, Chunk, DocumentAsset, Conversation, Message, Lead, Booking, AuthSession, row, now, avatar_marker
+from .db import SessionLocal, Owner, Persona, Chunk, DocumentAsset, Conversation, Message, Lead, Booking, AuthSession, UnansweredQuestion, row, now, avatar_marker
 
 import logging
 log = logging.getLogger("proxy")
@@ -493,6 +493,89 @@ def public_avatar(handle: str, s=Depends(db)):
     ext = _P(path.removeprefix("object://")).suffix.lower()
     media = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(ext, "application/octet-stream")
     return Response(storage.get(path), media_type=media, headers={"Cache-Control": "public, max-age=3600"})
+
+# ---------------- questions a visitor asked that Saya could not answer ----------------
+# The visitor types this, so it is untrusted: contact details are stripped before anything is
+# stored, the text is capped, and both the write and the counter are rate-limited.
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_PHONE_RE = re.compile(r"(?<![\w])\+?\d[\d\s().-]{7,}\d(?![\w])")
+
+def redact_contact(text: str) -> str:
+    text = _EMAIL_RE.sub("[email]", text or "")
+    return _PHONE_RE.sub("[phone]", text)
+
+def client_ip(request: Request) -> str:
+    return (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "?"))
+
+_q_hits = defaultdict(list)   # "handle|ip" -> times of accepted questions
+_q_cap = defaultdict(list)    # handle -> times of accepted questions
+_q_bumps = {}                 # (ip, question id) -> last time that visitor pushed the count
+
+class QuestionIn(BaseModel):
+    text: str
+    conversation_id: str = ""
+    language: str = ""
+    asker_name: str = ""
+
+@app.post("/api/p/{handle}/questions", status_code=201)
+def ask_question(handle: str, b: QuestionIn, request: Request, s=Depends(db)):
+    p = s.scalar(select(Persona).where(Persona.handle == handle))
+    if not p or not p.published: raise HTTPException(404, "not found")
+    text = " ".join(redact_contact(b.text or "").split())[:1000].strip()
+    if len(text) < 2: raise HTTPException(422, "Ask the question in a few words.")
+    ip = client_ip(request); nowt = time.time()
+    visitor = [t for t in _q_hits[f"{handle}|{ip}"] if nowt - t < 600]
+    if len(visitor) >= config.QUESTION_PER_VISITOR_10MIN:
+        raise HTTPException(429, "That is a lot of questions in a row. Try again in a few minutes.", headers={"Retry-After": "600"})
+    total = [t for t in _q_cap[handle] if nowt - t < 3600]
+    if len(total) >= config.QUESTION_PER_HANDLE_HOUR:
+        raise HTTPException(429, "This page has taken as many questions as it can right now.", headers={"Retry-After": "3600"})
+    _q_hits[f"{handle}|{ip}"] = visitor + [nowt]
+    _q_cap[handle] = total + [nowt]
+    norm = " ".join(text.lower().split())
+    existing = s.scalar(select(UnansweredQuestion).where(UnansweredQuestion.persona_id == p.id,
+                                                        UnansweredQuestion.text_norm == norm,
+                                                        UnansweredQuestion.status == "open"))
+    if existing:
+        # One visitor may raise a count once an hour; the same visitor cannot push it in a loop.
+        key = (ip, existing.id)
+        if nowt - _q_bumps.get(key, 0) > 3600:
+            existing.asked_count = (existing.asked_count or 1) + 1
+            _q_bumps[key] = nowt
+        existing.last_asked_at = now()
+        if b.language: existing.language = b.language[:12]
+        s.commit()
+        return {"id": existing.id, "status": existing.status, "asked_count": existing.asked_count,
+                "created_at": existing.created_at.isoformat() + "Z", "duplicate": True}
+    conversation_id = ""
+    if b.conversation_id:
+        c = s.get(Conversation, b.conversation_id)
+        if c and c.persona_id == p.id: conversation_id = c.id
+    q = UnansweredQuestion(persona_id=p.id, conversation_id=conversation_id, text=text, text_norm=norm,
+                           language=(b.language or "")[:12], status="open", asked_count=1)
+    s.add(q); s.commit()
+    return {"id": q.id, "status": q.status, "asked_count": q.asked_count,
+            "created_at": q.created_at.isoformat() + "Z", "duplicate": False}
+
+@app.get("/api/persona/{pid}/questions")
+@app.get("/api/personas/{pid}/questions")
+def list_questions(pid: str, status: str = "open", limit: int = 50, o=Depends(current_owner), s=Depends(db)):
+    p = s.get(Persona, pid)
+    if not p or p.owner_id != o.id: raise HTTPException(404, "not found")
+    try: limit = max(1, min(int(limit), 200))
+    except (TypeError, ValueError): limit = 50
+    wanted = (status or "open").strip().lower()
+    rows = list(s.scalars(select(UnansweredQuestion).where(UnansweredQuestion.persona_id == p.id)
+                          .order_by(UnansweredQuestion.last_asked_at.desc()).limit(500)))
+    counts = {"open": 0, "answered": 0, "dismissed": 0}
+    for r in rows: counts[r.status] = counts.get(r.status, 0) + 1
+    picked = [r for r in rows if wanted in ("", "all") or r.status == wanted][:limit]
+    return {"questions": [{"id": r.id, "text": r.text, "language": r.language, "status": r.status,
+                           "asked_count": r.asked_count, "conversation_id": r.conversation_id,
+                           "created_at": r.created_at.isoformat() + "Z",
+                           "last_asked_at": r.last_asked_at.isoformat() + "Z"} for r in picked],
+            "counts": counts}
 
 class DirectBook(BaseModel):
     start: str; name: str = ""; email: str = ""; topic: str = ""; conversation_id: str = ""

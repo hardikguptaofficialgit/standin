@@ -117,6 +117,10 @@ def modes():
     }
 ALLOW_DEV_LOGIN = os.getenv("ALLOW_DEV_LOGIN", "1") == "1"   # set 0 in production once Google sign-in is live
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "30"))  # public chat/voice turns per IP per minute
+# A question a visitor types is unauthenticated and writes a row, so it is metered twice: per
+# visitor per persona, and in total per persona, so one visitor cannot fill another's list.
+QUESTION_PER_VISITOR_10MIN = int(os.getenv("QUESTION_PER_VISITOR_10MIN", "10"))
+QUESTION_PER_HANDLE_HOUR = int(os.getenv("QUESTION_PER_HANDLE_HOUR", "200"))
 MAX_AUDIO_BYTES = int(os.getenv("MAX_AUDIO_BYTES", str(8 * 1024 * 1024)))
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", str(3 * 1024 * 1024)))
 MAX_DOC_BYTES = int(os.getenv("MAX_DOC_BYTES", str(10 * 1024 * 1024)))
