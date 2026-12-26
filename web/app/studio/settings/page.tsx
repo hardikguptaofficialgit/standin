@@ -28,9 +28,6 @@ export default function Settings() {
   const [avatarStyle, setAvatarStyle] = useState<AvatarStyle>(() => p.avatar_seed || "standin-01");
   const st = STATUS[me.calendar_status] || STATUS.not_connected;
   const link = typeof window !== "undefined" ? `${location.origin}/p/${p.handle}` : "";
-  // One iframe line. The embedded page is the real persona page with the profile hidden, so there
-  // is no second chat implementation to drift from the first.
-  const embedCode = `<iframe src="${link}?embed=1" title="Ask ${p.name || "me"}'s StandIn" style="width:100%;height:620px;border:0" loading="lazy"></iframe>`;
   useEffect(() => { const saved = localStorage.getItem(`standin-avatar-style-${p.id}`) as AvatarStyle | null; setAvatarStyle(saved || p.avatar_seed || "standin-01"); }, [p.id, p.avatar_seed]);
   async function chooseAvatar(style: AvatarStyle) { setAvatarStyle(style); localStorage.setItem(`standin-avatar-style-${p.id}`, style); try { await savePersona(p, { avatar_seed: style }); await reload(); } catch (e: any) { toast(e.message || "Could not save avatar", "err"); } }
   const connect = () => { window.location.href = `${API}/api/auth/google/login?next=${encodeURIComponent("/studio/settings")}&calendar=1`; };
@@ -85,13 +82,6 @@ export default function Settings() {
           <p className="mt-0.5 text-[12.5px] text-ink-soft">Your public page address. Handles can't be changed after publishing so shared links keep working.</p>
           <div className="clay-pressed mt-3 flex h-9 items-center gap-2 px-3"><span className="flex-1 truncate font-mono text-[12.5px]">{link}</span>
             <button onClick={() => { navigator.clipboard.writeText(link); toast("Link copied"); }} aria-label="Copy" className="text-ink-mute hover:text-ink"><Copy size={14} /></button></div>
-        </Card>
-        <Card className="p-4">
-          <h2 className="text-[14px] font-medium">Put it on your own site</h2>
-          <p className="mt-0.5 text-[12.5px] text-ink-soft">One line of HTML drops your StandIn onto any page as a chat box. It needs no script of ours and no build step.</p>
-          <pre className="mt-3 overflow-x-auto rounded-xl bg-paper-2/70 p-3 text-[11px] leading-relaxed text-ink-soft">{embedCode}</pre>
-          <button onClick={() => { navigator.clipboard.writeText(embedCode); toast("Embed code copied"); }}
-            className="clay-sm mt-2 inline-flex h-8 items-center gap-1.5 bg-white px-3 text-[13px] font-medium"><Copy size={13} />Copy embed code</button>
         </Card>
         <Card className="border border-peach-deep/30 p-4">
           <h2 className="text-[14px] font-medium text-peach-deep">Danger zone</h2>
