@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, ReactNode } from "react";
 import clsx from "clsx";
-import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen } from "@phosphor-icons/react";
+import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen, Lightbulb } from "@phosphor-icons/react";
 import { api, API } from "@/lib/api";
 import { useOwner } from "@/lib/useOwner";
 import { Backdrop, Mark, StandInLoader } from "@/components/ui";
@@ -19,6 +19,7 @@ const NAV = [
   { href: "/studio/bookings", label: "Bookings", I: CalendarCheck, group: "Visitors" },
   { href: "/studio/leads", label: "Leads", I: Users, group: "Visitors" },
   { href: "/studio/conversations", label: "Conversations", I: ChatCircle, group: "Visitors" },
+  { href: "/studio/gaps", label: "Gaps", I: Lightbulb, group: "Visitors" },
   { href: "/studio/settings", label: "Settings", I: GearSix, group: "Account" },
 ];
 const GROUPS = ["Your StandIn", "Visitors", "Account"];
