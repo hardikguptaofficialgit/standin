@@ -272,9 +272,11 @@ export default function PublicPersona() {
         cancelAnimationFrame(raf.current); if (turnStopTimer.current) window.clearTimeout(turnStopTimer.current); turnStopTimer.current = null;
         source.disconnect(); await ctx.close();
         try {
-          // ask for the final transcript, give it a moment, then close
+          // Ask for the final transcript and leave as soon as it lands. The socket usually has it
+          // within a couple of frames; the wait only exists so a slow final cannot be lost.
           if (sttWs?.readyState === WebSocket.OPEN) sttWs.send("end");
-          await new Promise((r) => window.setTimeout(r, 1200));
+          const askedAt = performance.now();
+          while (!heard.text && performance.now() - askedAt < 700) await new Promise((r) => window.setTimeout(r, 25));
           sttWs?.close(); await pcmCtx?.close();
         } catch { /* already gone */ }
         if (!callActive.current) { stream.getTracks().forEach((t) => t.stop()); if (micStream.current === stream) micStream.current = null; }
