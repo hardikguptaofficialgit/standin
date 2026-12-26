@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: standin-api
+    runtime: docker
+    plan: free
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    dockerCommand: >-
+      sh -c "python -m alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 75"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: standin-db
+          property: connectionString
+      - key: EMBED_MODEL
+        value: hash
+      - key: ALLOW_DEV_LOGIN
+        value: "1"
+      - key: RATE_LIMIT_PER_MIN
+        value: "30"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+  - type: web
+    name: standin-web
+    runtime: node
+    plan: free
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_PUBLIC_ORIGIN
+        value: ""
+
+databases:
+  - name: standin-db
+    plan: free
+    databaseName: standin
+    user: standin
