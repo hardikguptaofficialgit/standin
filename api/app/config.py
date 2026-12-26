@@ -129,6 +129,12 @@ CHAT_PER_IP_10MIN = int(os.getenv("CHAT_PER_IP_10MIN", "40"))
 VOICE_PER_IP_10MIN = int(os.getenv("VOICE_PER_IP_10MIN", "15"))
 TURNS_PER_HANDLE_HOUR = int(os.getenv("TURNS_PER_HANDLE_HOUR", "300"))   # chat + voice, per persona
 STT_SOCKETS_PER_IP_HOUR = int(os.getenv("STT_SOCKETS_PER_IP_HOUR", "60"))
+# Owner notifications go out through Resend because it needs one key and one verified from-address
+# and nothing else. With no key set, every send is a logged no-op: the studio still shows the
+# count, so the feature degrades to in-app rather than failing.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+NOTIFY_FROM = os.getenv("NOTIFY_FROM", "StandIn <onboarding@resend.dev>").strip()
+NOTIFY_EMAIL = os.getenv("NOTIFY_EMAIL", "").strip()   # blank = the owner's own sign-in address
 # A question a visitor types is unauthenticated and writes a row, so it is metered twice: per
 # visitor per persona, and in total per persona, so one visitor cannot fill another's list.
 QUESTION_PER_VISITOR_10MIN = int(os.getenv("QUESTION_PER_VISITOR_10MIN", "10"))

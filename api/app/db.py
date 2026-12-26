@@ -30,6 +30,9 @@ class Owner(Base):
     email: Mapped[str] = mapped_column(String, unique=True)
     name: Mapped[str] = mapped_column(String, default="")
     google_tokens: Mapped[str] = mapped_column(Text, default="")
+    # When the owner last opened the studio. Everything that arrived after this is what the
+    # notification bar counts, so the number is honest without a notifications table to drift.
+    last_seen_at: Mapped[dt.datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=now)
 
 class AuthSession(Base):

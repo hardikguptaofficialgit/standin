@@ -7,13 +7,13 @@ import secrets
 import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid
 from collections import defaultdict
 import httpx
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, WebSocket, WebSocketDisconnect, Depends
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, WebSocket, WebSocketDisconnect, Depends, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, func
 from . import config, rag, llm, voice, calendar_svc, storage, language
-from . import sarvam_ai, voice_first, vision_docs, debrief
+from . import sarvam_ai, voice_first, vision_docs, debrief, notify
 from .answer_style import tidy
 from .db import SessionLocal, Owner, Persona, Chunk, DocumentAsset, Conversation, Message, Lead, Booking, AuthSession, UnansweredQuestion, row, now, avatar_marker
 
@@ -601,7 +601,7 @@ class QuestionIn(BaseModel):
     asker_name: str = ""
 
 @app.post("/api/p/{handle}/questions", status_code=201)
-def ask_question(handle: str, b: QuestionIn, request: Request, s=Depends(db)):
+def ask_question(handle: str, b: QuestionIn, request: Request, background: BackgroundTasks, s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p or not p.published: raise HTTPException(404, "not found")
     text = " ".join(redact_contact(b.text or "").split())[:1000].strip()
@@ -637,6 +637,9 @@ def ask_question(handle: str, b: QuestionIn, request: Request, s=Depends(db)):
     q = UnansweredQuestion(persona_id=p.id, conversation_id=conversation_id, text=text, text_norm=norm,
                            language=(b.language or "")[:12], status="open", asked_count=1)
     s.add(q); s.commit()
+    if p.owner_id:
+        owner_row = s.get(Owner, p.owner_id)
+        if owner_row: background.add_task(notify.question_arrived, owner_row, p, text)
     return {"id": q.id, "status": q.status, "asked_count": q.asked_count,
             "created_at": q.created_at.isoformat() + "Z", "duplicate": False}
 
@@ -728,7 +731,7 @@ def public_slots(handle: str, days: int = 14, s=Depends(db)):
     return {"minutes": int(rules["duration"]), "slots": [{"start": x["start"], "label": calendar_svc.label(dt.datetime.fromisoformat(x["start"]))} for x in slots]}
 
 @app.post("/api/p/{handle}/book")
-def public_book(handle: str, b: DirectBook, s=Depends(db)):
+def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depends(db)):
     p = s.scalar(select(Persona).where(Persona.handle == handle))
     if not p or not p.published: raise HTTPException(404, "not found")
     context = None
@@ -766,6 +769,9 @@ def public_book(handle: str, b: DirectBook, s=Depends(db)):
     s.add(booking)
     s.add(Lead(persona_id=p.id, conversation_id=b.conversation_id or "direct", name=name, contact=email, intent=topic or "Booked a meeting"))
     s.commit()
+    # Sent after the response so a slow mail provider never delays a visitor's confirmation.
+    background.add_task(notify.booking_arrived, owner, p, name, email, calendar_svc.label(st), topic,
+                        not str(ev).startswith("mock-"))
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
     # on a calendar that never saw it.
@@ -1122,6 +1128,7 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
                              "cancel_token": booking.cancel_token}
     if name == "capture_lead":
         s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=args.get("name", ""), contact=args.get("contact", ""), intent=args.get("intent", "")))
+        if owner: notify.lead_arrived(owner, p, str(args.get("name", "")), str(args.get("contact", "")), str(args.get("intent", "")))
         if conv.visitor_name in ("", "Visitor", "Voice caller") and args.get("name"): conv.visitor_name = args["name"][:60]
         s.commit()
         return {"saved": True}
@@ -1853,11 +1860,24 @@ def debrief_audio(cid: str, o=Depends(current_owner), s=Depends(db)):
     return Response(storage.get(path), media_type="audio/wav", headers={"Cache-Control": "private, max-age=300"})
 
 # ---------------- dashboard ----------------
+@app.post("/api/me/seen")
+def mark_seen(o=Depends(current_owner), s=Depends(db)):
+    """Clear the studio's new-arrivals count. Only the owner can, and it is per owner, not per browser."""
+    o = s.get(Owner, o.id); o.last_seen_at = now(); s.commit()
+    return {"seen_at": o.last_seen_at.isoformat() + "Z"}
+
 @app.get("/api/personas/{pid}/overview")
 def overview(pid: str, o=Depends(current_owner), s=Depends(db)):
     p = owned(s, pid, o)
     convs = list(s.scalars(select(Conversation).where(Conversation.persona_id == pid).order_by(Conversation.updated_at.desc())))
-    return {"persona": p.to_dict(),
+    since = o.last_seen_at or (now() - dt.timedelta(days=7))
+    def _new(model):
+        return s.scalar(select(func.count()).select_from(model).where(model.persona_id == pid, model.created_at > since)) or 0
+    return {"since_seen": {"since": since.isoformat() + "Z", "bookings": _new(Booking), "leads": _new(Lead),
+                           "questions": s.scalar(select(func.count()).select_from(UnansweredQuestion).where(
+                               UnansweredQuestion.persona_id == pid, UnansweredQuestion.status == "open",
+                               UnansweredQuestion.last_asked_at > since)) or 0},
+            "persona": p.to_dict(),
             "conversations": [row(c) | {"message_count": len(c.messages), "last": c.messages[-1].text if c.messages else ""} for c in convs],
             "leads": [row(l) for l in s.scalars(select(Lead).where(Lead.persona_id == pid).order_by(Lead.created_at.desc()))],
             "bookings": [row(b) for b in s.scalars(select(Booking).where(Booking.persona_id == pid).order_by(Booking.start))]}

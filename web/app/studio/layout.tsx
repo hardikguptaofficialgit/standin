@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, ReactNode } from "react";
 import clsx from "clsx";
-import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen, Lightbulb } from "@phosphor-icons/react";
+import { SquaresFour, UserCircle, Waveform, CalendarBlank, CalendarCheck, Users, ChatCircle, GearSix, SidebarSimple, ArrowSquareOut, Warning, SignOut, X, BookOpen, Lightbulb, Bell } from "@phosphor-icons/react";
 import { api, API } from "@/lib/api";
 import { useOwner } from "@/lib/useOwner";
 import { Backdrop, Mark, StandInLoader } from "@/components/ui";
@@ -27,7 +27,7 @@ const MOBILE = ["/studio", "/studio/conversations", "/studio/bookings", "/studio
 
 const CAL_MSG: Record<string, string> = {
   revoked: "Google Calendar access was revoked or expired. Bookings use the demo calendar until you reconnect.",
-  api_disabled: "The Google Calendar API is turned off for this app's Google project. Bookings use the demo calendar for now.",
+  api_disabled: "The Google Calendar API is turned off for this app's Google project, so no booking can be confirmed until it is enabled in the Cloud console. Visitors are told the calendar could not confirm, rather than being told they are booked.",
   needs_reconnect: "Calendar access was not granted. Reconnect and allow calendar access so StandIn can see your free times.",
 };
 
@@ -52,6 +52,9 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
   const guard = (e: React.MouseEvent) => { if (dirty && !confirm("You have unsaved changes. Leave without saving?")) e.preventDefault(); else setDirty(false); };
   const active = (h: string) => (h === "/studio" ? path === h : path.startsWith(h));
   async function logout() { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); localStorage.removeItem("proxy_token"); r.replace("/login"); }
+  async function markSeen() {
+    try { await api("/api/me/seen", { method: "POST" }); await reloadMe(); await loadOv(); } catch { /* the count just stays */ }
+  }
   function dismissCalendarPrompt() { if (me?.id) localStorage.setItem(`standin-calendar-prompt-${me.id}`, "1"); setCalendarPrompt(false); }
   const st = me?.calendar_status;
   const initials = (persona?.name || me?.name || me?.email || "S").split(/[\s@.]+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -108,6 +111,26 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
                 </div>
               </div>
             </div>)}
+          {(() => {
+            const n = ov?.since_seen;
+            const total = n ? (n.bookings || 0) + (n.leads || 0) + (n.questions || 0) : 0;
+            if (!n || total === 0) return null;
+            const bits = [
+              n.bookings ? { n: n.bookings, label: n.bookings === 1 ? "booking" : "bookings", href: "/studio/bookings" } : null,
+              n.leads ? { n: n.leads, label: n.leads === 1 ? "lead" : "leads", href: "/studio/leads" } : null,
+              n.questions ? { n: n.questions, label: n.questions === 1 ? "question it could not answer" : "questions it could not answer", href: "/studio/gaps" } : null,
+            ].filter(Boolean) as { n: number; label: string; href: string }[];
+            return (
+              <div className="mx-4 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-rule bg-white/70 px-3 py-2 text-[12.5px] md:mx-6">
+                <Bell size={15} className="shrink-0 text-ink-soft" />
+                <span className="text-ink-soft">Since you last looked:</span>
+                {bits.map((b) => (
+                  <Link key={b.href} href={b.href} className="font-medium text-ink underline decoration-rule underline-offset-2 hover:decoration-ink">
+                    {b.n} {b.label}
+                  </Link>))}
+                <button type="button" onClick={markSeen} className="ml-auto rounded-full border border-rule bg-white px-2.5 py-0.5 text-[11.5px] text-ink-soft hover:text-ink">Mark as seen</button>
+              </div>);
+          })()}
           {children}
         </div>
       </div>
