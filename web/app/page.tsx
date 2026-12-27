@@ -10,6 +10,7 @@ import { MeasureBand } from "@/components/landing/MeasureBand";
 import { TurnFigure } from "@/components/landing/TurnFigure";
 import { Steps } from "@/components/landing/Steps";
 import { Faq } from "@/components/landing/Faq";
+import HeroAscii from "@/components/bg/HeroAscii";
 
 /* The landing page is set like a page, not like a product template: one serif headline, hairline
    rules, monospaced labels for anything factual, and real product output as the only illustration.
@@ -68,9 +69,12 @@ export default function Landing() {
     <main className="min-h-screen bg-canvas text-ink">
       <Nav />
 
-      {/* Hero: the claim, the control, and one real exchange. Nothing else competes with them. */}
-      <section className={`${W} grid gap-10 pb-12 pt-12 sm:gap-12 md:pt-16 lg:grid-cols-[1.06fr_0.94fr] lg:items-start lg:gap-16`}>
-        <div>
+      {/* Hero: the claim, the control, and one real exchange, over the pixel field. Nothing else
+          competes with them. */}
+      <section className="relative isolate overflow-hidden pb-4 pt-10 sm:pt-14">
+        <HeroAscii />
+        <div className={`${W} grid gap-10 sm:gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:items-start lg:gap-16`}>
+        <div className="rounded-[28px] bg-canvas/80 p-6 shadow-[0_18px_50px_-30px_rgba(60,50,110,.6)] backdrop-blur-md sm:p-8">
           <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-mute">A persona you can call</p>
           <h1 className="display mt-5 text-[40px] leading-[0.95] tracking-[-0.03em] sm:text-[58px] lg:text-[68px]">
             You, on call.<br />Even when you&rsquo;re not.
@@ -85,8 +89,9 @@ export default function Landing() {
             <span>Free while in beta &middot; no card</span>
           </p>
         </div>
-        <div className="lg:pt-16">
+        <div className="lg:pt-14">
           <TurnFigure handle="strykerin" first={MEASURED.first} full={MEASURED.full} measured={MEASURED.date} />
+        </div>
         </div>
       </section>
 
@@ -96,21 +101,21 @@ export default function Landing() {
         { value: String(LANGUAGES.length), label: "languages it answers in, Hinglish understood without being asked" },
       ]} />
 
-      <Section index="01" eyebrow="What you get" title="Five surfaces, one address." note="No app to install"
+      <Section tone="lilac" index="01" eyebrow="What you get" title="Five surfaces, one address." note="No app to install"
         lede="Each one is a thing a visitor can do without an account, and each one is already running on the live demo.">
         <DefinitionList items={SURFACES} labelWidth="11rem" />
       </Section>
 
-      <Section id="how" index="02" eyebrow="How it works" title="What happens when someone opens your link" note="Four things, in order">
+      <Section id="how" tone="white" index="02" eyebrow="How it works" title="What happens when someone opens your link" note="Four things, in order">
         <Steps steps={STEPS} />
       </Section>
 
-      <Section id="path" index="03" eyebrow="The call path" title="The 1.5 seconds" note="Measured, not estimated"
+      <Section id="path" tone="mint" index="03" eyebrow="The call path" title="The 1.5 seconds" note="Measured, not estimated"
         lede="Every sentence used to wait for its own connection before it could be spoken. The socket now opens while the model is still writing that sentence, so the first sound lands about half a second earlier and the rest of the answer arrives behind it.">
         <CallPath />
       </Section>
 
-      <Section index="04" eyebrow="The page a visitor gets" title="Your page, at phone width." note="/p/strykerin · 390 px">
+      <Section tone="white" index="04" eyebrow="The page a visitor gets" title="Your page, at phone width." note="/p/strykerin · 390 px">
         <div className="grid gap-8 lg:grid-cols-[1fr_330px] lg:items-start">
           <div>
             <p className="max-w-[52ch] text-[14.5px] leading-relaxed text-ink-soft">
@@ -126,7 +131,7 @@ export default function Landing() {
         </div>
       </Section>
 
-      <Section id="features" index="05" eyebrow="What it is made of" title="Sarvam for every part that speaks." note="Source is public"
+      <Section id="features" tone="sky" index="05" eyebrow="What it is made of" title="Sarvam for every part that speaks." note="Source is public"
         lede="Every speech and language model here is a Sarvam product, and the code that calls them is in the open.">
         <DefinitionList items={PARTS} />
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
@@ -135,7 +140,7 @@ export default function Landing() {
         </div>
       </Section>
 
-      <Section index="06" eyebrow="What it won't do" title="The honesty is the feature." note={`${LANGUAGES.length} languages`}
+      <Section tone="white" index="06" eyebrow="What it won't do" title="The honesty is the feature." note={`${LANGUAGES.length} languages`}
         lede="A persona that admits a gap is worth more than one that fills it in.">
         <DefinitionList items={LIMITS} />
         <p className="mt-6 max-w-[58ch] text-[13.5px] leading-relaxed text-ink-soft">
@@ -143,13 +148,16 @@ export default function Landing() {
         </p>
       </Section>
 
-      <Section id="faq" index="07" eyebrow="FAQ" title="Questions, answered">
+      <Section id="faq" tone="butter" index="07" eyebrow="FAQ" title="Questions, answered">
         <Faq items={FAQ} />
       </Section>
 
       {/* Closing band, inverted, because the page should end on one action rather than trailing off. */}
-      <section className="border-t border-ink bg-ink py-14 text-canvas sm:py-16">
-        <div className={`${W} flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between`}>
+      <section className="py-3">
+        <div className={`${W} rounded-[28px] p-1.5 shadow-[0_20px_50px_-30px_rgba(60,50,110,.7)]`}
+          style={{ background: "linear-gradient(125deg, oklch(88% 0.06 300), oklch(90% 0.05 160) 50%, oklch(92% 0.06 95))" }}>
+        <div className="rounded-[24px] bg-ink px-6 py-10 text-canvas sm:px-9 sm:py-12">
+        <div className="flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="display text-[30px] leading-tight sm:text-[38px]">Claim your link.</h2>
             <p className="mt-2 max-w-[42ch] text-[14.5px] leading-relaxed text-canvas/70">
@@ -157,6 +165,8 @@ export default function Landing() {
             </p>
           </div>
           <ClaimForm id="claim-footer" dark />
+        </div>
+        </div>
         </div>
       </section>
 
