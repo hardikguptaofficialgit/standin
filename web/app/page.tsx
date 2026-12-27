@@ -72,7 +72,11 @@ export default function Landing() {
       {/* Hero: the claim, the control, and one real exchange, over the pixel field. Nothing else
           competes with them. */}
       <section className="relative isolate overflow-hidden pb-4 pt-10 sm:pt-14">
-        <HeroAscii />
+        {/* The field is the wallpaper, not the content: held back a little and faded out under the
+            hero so it never sits directly behind a line of text at full strength. */}
+        <div className="absolute inset-0 -z-10 opacity-70 [mask-image:linear-gradient(to_bottom,black_58%,transparent)]">
+          <HeroAscii />
+        </div>
         <div className={`${W} grid gap-10 sm:gap-12 lg:grid-cols-[1.06fr_0.94fr] lg:items-start lg:gap-16`}>
         <div className="rounded-[28px] bg-canvas/80 p-6 shadow-[0_18px_50px_-30px_rgba(60,50,110,.6)] backdrop-blur-md sm:p-8">
           <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-mute">A persona you can call</p>
