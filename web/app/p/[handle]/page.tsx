@@ -154,6 +154,11 @@ export default function PublicPersona() {
   const mobileClose = useRef<HTMLButtonElement>(null);
   const bookingSubmitLock = useRef(false);
   const skipConversationPersist = useRef(false);
+  // Embed mode: the same page with the profile stripped away, so it can sit inside someone's site
+  // as a chat box. The hook has to sit up here with the rest: React requires the same hooks in the
+  // same order on every render, and this component returns early while the persona is loading.
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => { try { setEmbedded(new URLSearchParams(window.location.search).get("embed") === "1"); } catch { /* keep the full page */ } }, []);
 
   useEffect(() => { api<Persona>(`/api/p/${handle}`).then((persona) => { setP(persona); if (persona.has_voice) setMode("voice"); }).catch(() => setErr("This StandIn does not exist.")); }, [handle]);
   useEffect(() => {
@@ -769,6 +774,24 @@ export default function PublicPersona() {
         </form>
       </>
     );
+  if (embedded) return (
+    <main className="h-dvh bg-canvas">
+      <section className="glass flex h-full min-h-0 flex-col p-1.5">
+        <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
+          <span className="truncate text-[12px] text-ink-mute">{first}&rsquo;s StandIn</span>
+          <div className="clay-pressed flex p-0.5">
+            {TABS.map(([m, label, I]) => (
+              <button key={m} onClick={() => setMode(m)} className="relative flex h-6 items-center rounded-[9px] px-2.5 text-[11.5px] font-medium">
+                {mode === m && <motion.span layoutId="embed-tab" className="clay-sm absolute inset-0 bg-white" style={{ borderRadius: 9 }} />}
+                <span className="relative flex items-center gap-1"><I size={12} />{label}</span>
+              </button>))}
+          </div>
+        </div>
+        <div className="hair-t" />
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{modeContent}</div>
+      </section>
+    </main>);
+
   return (
     <main className="relative min-h-screen pb-24 lg:h-dvh lg:overflow-hidden lg:pb-0">
       <Backdrop />
