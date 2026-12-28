@@ -41,15 +41,10 @@ visitor's language is read from what they wrote or said, not picked from a menu.
 page that lists the questions the persona could not answer — one click drafts an answer from what
 the page already says, and saving it turns that gap into knowledge the persona uses next time.
 
-**Honest state at submission.** Everything above runs on the deployment except two things that
-depend on Google Cloud console toggles for this project, both of which are implemented in the code
-and fail with Google's own message until they are switched on:
-- writing a confirmed booking to the owner's Google Calendar (the Google Calendar API is disabled
-  for the project, so a booking attempt ends with "the calendar could not confirm this booking");
-- sending the owner an email about a new booking, lead or gap (the Gmail API is disabled for the
-  project; the OAuth scope is granted).
-Slots, the booking form, the confirmation page, cancel and reschedule all work; only the calendar
-write and the outbound mail are gated.
+**Honest state at submission.** Everything above runs on the deployment. A booking writes a real
+event to the owner's Google Calendar, with a Meet link, and two emails go out from the owner's own
+Gmail: the owner's, naming the visitor and the slot, and the visitor's, carrying the details and the
+one link that moves or cancels the booking without an account.
 
 ---
 
@@ -66,16 +61,16 @@ Start on the landing page, not on the persona page, so the story is clear.
    the page offers to send the question to the owner. This is the honesty feature; do not skip it.
 5. **Talk**: press the mic, say *"what do you charge for a small build?"* out loud. Let the room
    hear the first sound arrive before the sentence finishes. This is the latency claim.
-6. **Book tab**: show the slots, the pre-call question, and the "what happens next" panel. Do not
-   press Book in front of a judge: the calendar write is gated (see above), and the page says so
-   plainly rather than pretending.
+6. **Book tab**: show the slots, the pre-call question, and the "what happens next" panel, then
+   press Book. It completes: a real event lands on the calendar with a Google Meet link, and the
+   owner gets the notification email. If a judge asks whether the visitor hears back, the honest
+   answer today is that the confirmation is on screen, not in their inbox.
 7. **Language**: in the chat box, switch "Answer in" to Hindi, ask the same question again.
 
 If there is time and a second screen: open `/b/<token>` from a previous confirmation to show that a
 visitor can move or cancel their own booking without an account.
 
-**Do not do in the demo:** do not open the studio (it needs the owner's Google sign-in), do not
-attempt a booking, do not claim email notifications work.
+**Do not do in the demo:** do not open the studio (it needs the owner's Google sign-in).
 
 ---
 
@@ -89,19 +84,19 @@ attempt a booking, do not claim email notifications work.
 | 4 | Voice works, with streamed speech in and out | the Talk tab, allow the mic |
 | 5 | Latency figures are real and dated | the band on the landing page, measured on the deployed API |
 | 6 | Eleven languages, Hinglish included | the "Answer in" control in the chat box |
-| 7 | Slots and the pre-call question before the call | the Book tab (a completed booking, and so a `/b/<token>` cancel/reschedule link, needs the calendar write; see §4) |
-| 8 | The stack is Sarvam end to end | `SUBMISSION.md` §1 and the landing page's "What it is made of" |
-| 9 | The source is public | https://github.com/hardikguptaofficialgit/standin |
-| 10 | The service is up | https://standin-api-gb6v.onrender.com/api/health |
+| 7 | Booking completes: slots, pre-call question, real calendar event, Meet link | the Book tab, then the confirmation screen |
+| 8 | A visitor can move or cancel their own booking without an account | the `/b/<token>` link on the confirmation screen |
+| 9 | The owner is emailed when something arrives | his own inbox: the "New booking" mail |
+| 10 | The stack is Sarvam end to end | `SUBMISSION.md` §1 and the landing page's "What it is made of" |
+| 11 | The source is public | https://github.com/hardikguptaofficialgit/standin |
+| 12 | The service is up | https://standin-api-gb6v.onrender.com/api/health |
 
 ---
 
 ## 4. Known gaps, stated plainly
 
-- Booking does not complete end to end until the Google Calendar API is enabled for the project;
-  the failure is Google's own 403 and the page tells the visitor the calendar could not confirm.
-- Owner email (booking, lead, gap notifications) does not send until the Gmail API is enabled.
+- Both emails send from the owner's own Gmail rather than a transactional provider, so a strict spam
+  filter on the recipient's side could hold one; the page itself always shows the confirmation.
 - There is no account for a visitor and no payments; paid consults are deliberately not built.
 - The demo persona is sample content: the rates line and the three FAQs are illustrative.
-- The embeddable widget and multiple personas per account are written and committed but held out of
-  the deployed build pending a build failure that has not yet been diagnosed.
+- The embeddable widget ships, but multiple personas per account is written and not exposed.

@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import re
 import secrets
-import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid
+import json, base64, re, datetime as dt, asyncio, urllib.parse, uuid, threading
 from collections import defaultdict
 import httpx
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Header, Cookie, Request, Response, WebSocket, WebSocketDisconnect, Depends, BackgroundTasks
@@ -792,6 +792,9 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
     # Sent after the response so a slow mail provider never delays a visitor's confirmation.
     background.add_task(notify.booking_arrived, owner.id, p.name, name, email, calendar_svc.label(st), topic,
                         not str(ev).startswith("mock-"))
+    # The visitor's own copy. It carries the /b/<token> link, which is their only way back in.
+    background.add_task(notify.guest_confirmation, owner.id, p.name, name, email, calendar_svc.label(st), topic,
+                        f"{config.WEB_ORIGIN}/b/{booking.cancel_token}", getattr(cal, "meet_link", "") or "")
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
     # on a calendar that never saw it.
@@ -1149,7 +1152,14 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         if conv.visitor_name in ("", "Visitor", "Voice caller") and guest_name: conv.visitor_name = guest_name
         if not s.scalar(select(Lead).where(Lead.conversation_id == conv.id)):  # a booking is always a lead
             s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=guest_name, contact=guest_email, intent=args.get("topic") or "Booked a meeting"))
-        s.commit(); return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur,
+        s.commit()
+        # The chat path has no BackgroundTasks, and the visitor is waiting on a reply, so the mail
+        # goes out on a thread instead of in front of the answer.
+        threading.Thread(target=notify.guest_confirmation, args=(
+            p.owner_id, p.name, guest_name, guest_email, st.strftime("%a %d %b, %I:%M %p IST"),
+            args.get("topic", ""), f"{config.WEB_ORIGIN}/b/{booking.cancel_token}",
+            getattr(cal, "meet_link", "") or ""), daemon=True).start()
+        return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur,
                              "timezone": "Asia/Kolkata", "calendar_event_id": ev, "on_calendar": not str(ev).startswith("mock-"),
                              "cancel_token": booking.cancel_token}
     if name == "capture_lead":
