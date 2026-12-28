@@ -793,8 +793,13 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
     background.add_task(notify.booking_arrived, owner.id, p.name, name, email, calendar_svc.label(st), topic,
                         not str(ev).startswith("mock-"))
     # The visitor's own copy. It carries the /b/<token> link, which is their only way back in.
-    background.add_task(notify.guest_confirmation, owner.id, p.name, name, email, calendar_svc.label(st), topic,
-                        f"{config.WEB_ORIGIN}/b/{booking.cancel_token}", getattr(cal, "meet_link", "") or "")
+    # Queued inside a guard: a confirmation mail must never be able to fail a booking that the
+    # calendar has already accepted.
+    try:
+        background.add_task(notify.guest_confirmation, owner.id, p.name, name, email, calendar_svc.label(st), topic,
+                            f"{config.WEB_ORIGIN}/b/{booking.cancel_token}", getattr(cal, "meet_link", "") or "")
+    except Exception:
+        log.warning("guest confirmation could not be queued", exc_info=True)
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
     # on a calendar that never saw it.
@@ -1155,7 +1160,7 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         s.commit()
         # The chat path has no BackgroundTasks, and the visitor is waiting on a reply, so the mail
         # goes out on a thread instead of in front of the answer.
-        threading.Thread(target=notify.guest_confirmation, args=(
+        threading.Thread(target=_guest_mail, args=(
             p.owner_id, p.name, guest_name, guest_email, st.strftime("%a %d %b, %I:%M %p IST"),
             args.get("topic", ""), f"{config.WEB_ORIGIN}/b/{booking.cancel_token}",
             getattr(cal, "meet_link", "") or ""), daemon=True).start()
@@ -1169,6 +1174,11 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         s.commit()
         return {"saved": True}
     return {"error": "unknown tool"}
+
+def _guest_mail(*args) -> None:
+    """Fire the visitor's confirmation and never let it break the tool that booked."""
+    try: notify.guest_confirmation(*args)
+    except Exception: log.warning("guest confirmation failed", exc_info=True)
 
 def repair_slots(text: str, tools) -> str:
     """The LLM is told to copy each slot's 'say' string, but small models still mangle words
