@@ -108,6 +108,15 @@ p { text-wrap: pretty; }
 textarea.field { height: auto; padding: 0.6rem 0.85rem; line-height: 1.5; }
 .field:focus { background: oklch(99.2% 0.006 80); box-shadow: inset 0 2px 6px oklch(48% 0.05 70 / 0.12), 0 0 0 3px oklch(88% 0.055 300 / 0.55); }
 
+
+/* Touch devices: Lenis drives the wheel on desktop, but on a phone it can sit between the finger
+   and the document so the page looks scrollable and will not move. On coarse pointers the document
+   scrolls natively and Lenis steps out of the way entirely. */
+@media (hover: none) and (pointer: coarse) {
+  html.lenis, html.lenis body { overflow-y: auto !important; height: auto !important; touch-action: pan-y !important; }
+  html.lenis.lenis-smooth { scroll-behavior: auto !important; }
+}
+
 /* Phones: the profile panel must not be a clipped box. It is given a viewport-ish height and
    overflow hidden for the desktop two-column layout, which on a phone leaves the card cut off and
    the page with nothing to scroll. Below the desktop breakpoint it grows to its content instead, so
