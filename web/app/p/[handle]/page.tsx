@@ -673,10 +673,10 @@ export default function PublicPersona() {
             </button>)}
           {msgs.length === 0 && (
             <div className="mx-auto flex min-h-[calc(100%-0.5rem)] w-full max-w-[540px] flex-col justify-center">
-              <div className="flex items-center gap-3">
-                <Orb size={56} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
+              <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                <Orb size={48} color={accent.soft} deep={accent.deep} initials={initials} image={avatarImage} />
                 <div className="min-w-0">
-                  <h2 className="display text-[27px] leading-[1.1]">Hi, I&rsquo;m {first}&rsquo;s StandIn.</h2>
+                  <h2 className="display text-[23px] leading-[1.15] sm:text-[27px] sm:leading-[1.1]">Hi, I&rsquo;m {first}&rsquo;s StandIn.</h2>
                   <p className="mt-0.5 text-[13px] leading-snug text-ink-soft">Ask about the work, the rates, or when there is time for a call.</p>
                 </div>
               </div>
