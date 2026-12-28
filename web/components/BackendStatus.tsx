@@ -28,14 +28,15 @@ export default function BackendStatus() {
       });
       // Any answer at all proves the backend is up. A 404 or a 401 is the server replying, not
       // the server being gone, and only a 5xx or a dead connection counts against it. A free
-      // instance takes 45 to 60 seconds to wake, so four failed checks in a row (about 80
-      // seconds) is the point where saying "unreachable" is true rather than impatient.
+      // instance can take 50 seconds or more to wake, and a visitor who lands during a wake
+      // should see the page loader rather than an apology, so the banner waits six failed checks
+      // (about two minutes) before it appears. By then the backend really is gone, not waking.
       if (response.status < 500) {
         failures.current = 0;
         setUnavailable(false);
-      } else if (++failures.current >= 4) setUnavailable(true);
+      } else if (++failures.current >= 6) setUnavailable(true);
     } catch {
-      if (++failures.current >= 4) setUnavailable(true);
+      if (++failures.current >= 6) setUnavailable(true);
     } finally {
       window.clearTimeout(timeout);
     }
