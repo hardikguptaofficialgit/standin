@@ -790,8 +790,11 @@ def public_book(handle: str, b: DirectBook, background: BackgroundTasks, s=Depen
     s.add(Lead(persona_id=p.id, conversation_id=b.conversation_id or "direct", name=name, contact=email, intent=topic or "Booked a meeting"))
     s.commit()
     # Sent after the response so a slow mail provider never delays a visitor's confirmation.
-    background.add_task(notify.booking_arrived, owner.id, p.name, name, email, calendar_svc.label(st), topic,
+    background.add_task(_mail, notify.booking_arrived, owner.id, p.name, name, email, calendar_svc.label(st), topic,
                         not str(ev).startswith("mock-"))
+    # The visitor's own copy, carrying the /b/<token> link that is their only way back in.
+    background.add_task(_mail, notify.guest_confirmation, owner.id, p.name, name, email, calendar_svc.label(st), topic,
+                        f"{config.WEB_ORIGIN}/b/{booking.cancel_token}", getattr(cal, "meet_link", "") or "")
     # "On the calendar" is only true when a real Google event exists. With no connected calendar the
     # booking lives in StandIn alone, and the visitor is told that instead of being told it is booked
     # on a calendar that never saw it.
@@ -1150,6 +1153,10 @@ async def run_tool(s, p, conv, name, args, spoken="", utterance=""):
         if not s.scalar(select(Lead).where(Lead.conversation_id == conv.id)):  # a booking is always a lead
             s.add(Lead(persona_id=p.id, conversation_id=conv.id, name=guest_name, contact=guest_email, intent=args.get("topic") or "Booked a meeting"))
         s.commit()
+        threading.Thread(target=_mail, args=(notify.guest_confirmation, p.owner_id, p.name, guest_name, guest_email,
+                        st.strftime("%a %d %b, %I:%M %p IST"), args.get("topic", ""),
+                        f"{config.WEB_ORIGIN}/b/{booking.cancel_token}", getattr(cal, "meet_link", "") or ""),
+                        daemon=True).start()
         return {"booked": True, "booking_status": "confirmed", "label": st.strftime("%a %d %b, %I:%M %p IST"), "minutes": dur,
                              "timezone": "Asia/Kolkata", "calendar_event_id": ev, "on_calendar": not str(ev).startswith("mock-"),
                              "cancel_token": booking.cancel_token}
@@ -1165,6 +1172,21 @@ def _guest_mail(*args) -> None:
     """Fire the visitor's confirmation and never let it break the tool that booked."""
     try: notify.guest_confirmation(*args)
     except Exception: log.warning("guest confirmation failed", exc_info=True)
+
+def _mail(fn, *args) -> None:
+    """Send a mail and never let it reach the visitor as a failed booking.
+
+    The booking is the product; the mail is a courtesy. A send that raises is logged, retried once,
+    and then dropped, because the alternative is telling someone their booking failed when the
+    calendar had already accepted it.
+    """
+    for attempt in (1, 2):
+        try:
+            fn(*args); return
+        except Exception:
+            log.warning("mail attempt %s failed", attempt, exc_info=True)
+            time.sleep(1)
+
 
 def repair_slots(text: str, tools) -> str:
     """The LLM is told to copy each slot's 'say' string, but small models still mangle words
