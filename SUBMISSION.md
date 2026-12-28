@@ -89,7 +89,7 @@ attempt a booking, do not claim email notifications work.
 | 4 | Voice works, with streamed speech in and out | the Talk tab, allow the mic |
 | 5 | Latency figures are real and dated | the band on the landing page, measured on the deployed API |
 | 6 | Eleven languages, Hinglish included | the "Answer in" control in the chat box |
-| 7 | Slots, pre-call question, confirmation, cancel and reschedule | the Book tab and a `/b/<token>` link |
+| 7 | Slots and the pre-call question before the call | the Book tab (a completed booking, and so a `/b/<token>` cancel/reschedule link, needs the calendar write; see §4) |
 | 8 | The stack is Sarvam end to end | `SUBMISSION.md` §1 and the landing page's "What it is made of" |
 | 9 | The source is public | https://github.com/hardikguptaofficialgit/standin |
 | 10 | The service is up | https://standin-api-gb6v.onrender.com/api/health |
