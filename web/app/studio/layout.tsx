@@ -64,7 +64,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
   return (
     <StudioCtx.Provider value={{ me, setMe, reloadMe, persona, reload, ov, loadOv, toast, dirty, setDirty }}>
       <Backdrop />
-      <div className="flex min-h-screen text-[14px]">
+      <div className="clay-app flex min-h-screen text-[14px]">
         <aside className={clsx("glass sticky top-0 hidden h-screen shrink-0 flex-col border-r border-rule p-2 md:flex", collapsed ? "w-[56px]" : "w-[200px]")} style={{ borderRadius: 0 }}>
           <div className="flex h-10 items-center justify-between px-1.5">
             {!collapsed && <Link href="/" className="flex items-center gap-1.5"><Mark size={20} /><span className="font-display text-[16px]">StandIn</span></Link>}

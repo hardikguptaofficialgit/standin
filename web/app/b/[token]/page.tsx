@@ -71,7 +71,7 @@ export default function ManageBooking() {
   }
 
   if (failed) return (
-    <main className="relative grid min-h-screen place-items-center px-5"><Backdrop />
+    <main className="clay-app relative grid min-h-screen place-items-center px-5"><Backdrop />
       <div className="w-full max-w-[420px] rounded-2xl border border-rule bg-white/80 p-5 text-center">
         <span className="mx-auto grid h-9 w-9 place-items-center rounded-full bg-paper-2 text-ink-soft"><Warning size={16} /></span>
         <h1 className="mt-3 text-[18px] font-medium">This link does not open a booking</h1>
@@ -86,7 +86,7 @@ export default function ManageBooking() {
   const from = asInstant(booking.start);
 
   return (
-    <main className="relative min-h-screen px-5 py-8 sm:py-14"><Backdrop />
+    <main className="clay-app relative min-h-screen px-5 py-8 sm:py-14"><Backdrop />
       <div className="mx-auto w-full max-w-[520px]">
         <Logo />
         <div className="mt-8 rounded-[22px] border border-rule bg-white/80 p-5">

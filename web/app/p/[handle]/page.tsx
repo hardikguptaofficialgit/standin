@@ -775,7 +775,7 @@ export default function PublicPersona() {
       </>
     );
   if (embedded) return (
-    <main className="h-dvh bg-canvas">
+    <main className="clay-app h-dvh bg-canvas">
       <section className="glass flex h-full min-h-0 flex-col p-1.5">
         <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
           <span className="truncate text-[12px] text-ink-mute">{first}&rsquo;s StandIn</span>
@@ -793,7 +793,7 @@ export default function PublicPersona() {
     </main>);
 
   return (
-    <main className="relative min-h-screen pb-24 lg:h-dvh lg:overflow-hidden lg:pb-0">
+    <main className="clay-app relative min-h-screen pb-24 lg:h-dvh lg:overflow-hidden lg:pb-0">
       <Backdrop />
       <div className="sticky top-0 z-30 border-b border-rule bg-canvas/75 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-[min(1320px,calc(100%-1.5rem))] items-center justify-between">

@@ -39,42 +39,80 @@ p { text-wrap: pretty; }
 :focus-visible { outline: none; }
 
 @layer components {
-/* Clay: soft raised surfaces. Outer shadows only (no inset, no glow). */
+/* Claymorphism. Surfaces look pressed out of soft clay: generous radii, a light top edge, a soft
+   shadow underneath, and no borders anywhere. A 1px outline reads as paper, not clay, so every
+   hairline in the app surfaces is gone and depth comes from light. */
 .clay {
-  background: oklch(98.4% 0.008 80);
-  border: 1px solid oklch(100% 0 0 / 0.9);
-  border-radius: 18px;
-  box-shadow: 0 1px 1px oklch(40% 0.03 70 / 0.05), 4px 6px 16px oklch(45% 0.04 70 / 0.09), -3px -3px 10px oklch(100% 0 0 / 0.7);
+  background: oklch(98.8% 0.008 80);
+  border: 0;
+  border-radius: 26px;
+  box-shadow:
+    inset 0 2px 0 oklch(100% 0 0 / 0.95),
+    inset 0 -10px 20px -12px oklch(48% 0.05 70 / 0.16),
+    0 20px 36px -18px oklch(45% 0.05 70 / 0.30),
+    0 4px 10px -4px oklch(45% 0.04 70 / 0.10);
 }
 .clay-sm {
-  border-radius: 12px;
-  box-shadow: 0 1px 1px oklch(40% 0.03 70 / 0.06), 2px 3px 8px oklch(45% 0.04 70 / 0.1), -2px -2px 6px oklch(100% 0 0 / 0.7);
+  border: 0;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 1.5px 0 oklch(100% 0 0 / 0.9),
+    inset 0 -6px 12px -8px oklch(48% 0.05 70 / 0.14),
+    0 10px 20px -12px oklch(45% 0.05 70 / 0.26),
+    0 2px 6px -2px oklch(45% 0.04 70 / 0.08);
 }
 .clay-pressed {
-  border-radius: 10px;
-  background: oklch(97.5% 0.01 80);
-  border: 1px solid var(--color-rule);
+  border: 0;
+  border-radius: 14px;
+  background: oklch(96.2% 0.012 80);
+  box-shadow:
+    inset 0 3px 7px oklch(48% 0.05 70 / 0.20),
+    inset 0 -2px 0 oklch(100% 0 0 / 0.75);
 }
-/* Glass: frosted panel with a hairline, for things that float. */
+/* Tactile: anything pressable gives under the finger. */
+.clay-btn {
+  border: 0;
+  border-radius: 16px;
+  background: oklch(98.8% 0.008 80);
+  box-shadow: inset 0 2px 0 oklch(100% 0 0 / 0.95), 0 10px 18px -12px oklch(45% 0.05 70 / 0.30);
+  transition: transform .12s var(--ease-out), box-shadow .12s var(--ease-out);
+}
+.clay-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 3px 8px oklch(48% 0.05 70 / 0.22);
+}
+/* Glass: still soft, and no hairline. */
 .glass {
-  background: oklch(99.2% 0.004 80 / 0.62);
+  background: oklch(99.4% 0.004 80 / 0.66);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
-  border: 1px solid oklch(100% 0 0 / 0.85);
-  border-radius: 18px;
-  box-shadow: 0 1px 2px oklch(30% 0.02 70 / 0.05), 0 8px 24px oklch(40% 0.03 70 / 0.07);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: inset 0 1.5px 0 oklch(100% 0 0 / 0.85), 0 14px 30px -16px oklch(40% 0.04 70 / 0.24);
 }
-.hairline { border: 1px solid var(--color-rule); }
+.hairline { border: 0; border-radius: 18px; box-shadow: 0 6px 14px -10px oklch(45% 0.05 70 / 0.18); }
+/* A divider is a soft crease in the clay, not a line drawn on it. */
+.hair-t { border: 0; box-shadow: inset 0 1px 0 oklch(48% 0.04 70 / 0.10); }
 .field {
   width: 100%;
   height: 2.375rem;
-  padding: 0 0.75rem;
+  padding: 0 0.85rem;
   font-size: 0.875rem;
   outline: none;
-  transition: border-color .12s, background-color .12s;
+  border: 0;
+  border-radius: 14px;
+  background: oklch(96.6% 0.012 80);
+  box-shadow: inset 0 2px 6px oklch(48% 0.05 70 / 0.16), inset 0 -1px 0 oklch(100% 0 0 / 0.8);
+  transition: box-shadow .12s, background-color .12s;
 }
-textarea.field { height: auto; padding: 0.55rem 0.75rem; line-height: 1.5; }
-.field:focus { border-color: var(--color-rule); background: white; }
+textarea.field { height: auto; padding: 0.6rem 0.85rem; line-height: 1.5; }
+.field:focus { background: oklch(99.2% 0.006 80); box-shadow: inset 0 2px 6px oklch(48% 0.05 70 / 0.12), 0 0 0 3px oklch(88% 0.055 300 / 0.55); }
+
+/* The app surfaces carry no hairlines at all: persona page, booking page, studio. */
+.clay-app, .clay-app * { border-width: 0 !important; }
+.clay-app .hair-t { box-shadow: inset 0 1px 0 oklch(48% 0.04 70 / 0.10); }
+.clay-app .divide-y > * + * { box-shadow: inset 0 1px 0 oklch(48% 0.04 70 / 0.09); }
+
 .label { font-size: 0.75rem; color: var(--color-ink-mute); }
 .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-ink-mute); }
 .display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
