@@ -104,72 +104,67 @@ def guest_confirmation(owner_id, persona_name: str, guest: str, email: str, labe
     if not (email or "").strip(): return {"sent": False, "reason": "no_owner"}
     name = (guest or "").strip().split(" ")[0] or "there"
     who = persona_name or "StandIn"
-    lines = [f"Hi {name},", "", f"Your call with {who} is booked.", "",
-             f"When: {label}", f"With: {who}"]
+    lines = ["You're booked.", "", label, f"With: {who}"]
     if topic: lines.append(f"About: {topic}")
-    if meet: lines.append(f"Meet link: {meet}")
-    lines += ["", "Move or cancel it here (no account needed):", manage_url, "",
-              "Keep this email: that link is the only way back to your booking.", "", "StandIn"]
+    if meet: lines.append(f"Meet: {meet}")
+    lines += ["", f"Manage or cancel (no account needed): {manage_url}", "", "StandIn"]
     text = "\n".join(lines)
     return send_to(owner_id, email, f"Booked: {label} with {who}", text,
                    _guest_html(name, who, label, topic, meet, manage_url))
 
 
 def _guest_html(name: str, who: str, label: str, topic: str, meet: str, manage_url: str) -> str:
-    ink, soft, mute, canvas, paper = "#12100e", "#4a443c", "#8a8178", "#faf7f2", "#ffffff"
-    accent, line = "#12100e", "#e7e1d6"
-    row = "padding:10px 0;border-bottom:1px solid " + line + ";font-size:15px;color:" + ink + ";"
-    key = "padding:10px 0;border-bottom:1px solid " + line + ";font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:" + mute + ";width:88px;vertical-align:top;"
-    meet_row = (f'<tr><td style="{key}">Meet</td><td style="{row}"><a href="{meet}" style="color:{ink};">{meet.replace("https://", "")}</a></td></tr>' if meet else "")
-    topic_row = (f'<tr><td style="{key}">About</td><td style="{row}">{topic}</td></tr>' if topic else "")
+    """The visitor's confirmation: flat brand colours, the real logo, and nothing that is not needed.
+
+    Solid colour blocks only, no gradients and no shadows doing decoration. Table layout and inline
+    styles because Gmail drops <style> blocks and Outlook ignores most modern CSS.
+    """
+    ink, soft, mute, canvas, paper = "#191926", "#4b4c59", "#73737f", "#f5f0e6", "#ffffff"
+    rule, accent = "#d8d0c4", "#6a51a4"
+    logo = f"{config.WEB_ORIGIN}/brand/mark-email.png"
+    key = ("padding:9px 0;font:600 11px/1.2 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
+           "letter-spacing:.08em;text-transform:uppercase;color:" + mute + ";width:70px;vertical-align:top;")
+    val = ("padding:9px 0;border-top:1px solid " + rule + ";font:400 15px/1.35 -apple-system,Segoe UI,"
+           "Roboto,Helvetica,Arial,sans-serif;color:" + ink + ";")
+    def row(k, v):
+        return (f'<tr><td style="{key}">{k}</td><td style="{val}">{v}</td></tr>')
+    meet_row = row("Meet", f'<a href="{meet}" style="color:{accent};text-decoration:none;">{meet.replace("https://", "")}</a>') if meet else ""
+    topic_row = row("About", topic) if topic else ""
+    strip = "".join(f'<td style="width:25%;height:6px;background:{c};font-size:0;line-height:0;">&nbsp;</td>'
+                    for c in ("#6a51a4", "#176e4a", "#a44c1d", "#1f689d"))
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Booked: {label}</title></head>
 <body style="margin:0;padding:0;background:{canvas};">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{canvas};">
-<tr><td align="center" style="padding:24px 12px;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:{paper};border:1px solid {line};border-radius:16px;">
-    <tr><td style="padding:20px 24px;border-bottom:1px solid {line};">
-      <span style="font:600 15px/1.2 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.01em;color:{ink};">StandIn</span>
+<tr><td align="center" style="padding:20px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:{paper};border-radius:14px;overflow:hidden;">
+    <tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{strip}</tr></table></td></tr>
+    <tr><td style="padding:18px 22px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        <td style="padding-right:9px;"><img src="{logo}" width="28" height="28" alt="" style="display:block;border:0;width:28px;height:28px;"></td>
+        <td style="font:600 15px/28px -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.01em;color:{ink};">StandIn</td>
+      </tr></table>
     </td></tr>
-    <tr><td style="padding:24px 24px 8px;">
-      <p style="margin:0 0 6px;font:400 13px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{mute};">Hi {name},</p>
-      <h1 style="margin:0 0 4px;font:600 24px/1.25 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.02em;color:{ink};">You&rsquo;re booked.</h1>
-      <p style="margin:0 0 18px;font:400 15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{soft};">{label} with {who}.</p>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
-        <tr><td style="{key}">When</td><td style="{row}">{label}</td></tr>
-        <tr><td style="{key}">With</td><td style="{row}">{who}</td></tr>
+    <tr><td style="padding:16px 22px 0;">
+      <h1 style="margin:0 0 2px;font:600 26px/1.2 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.02em;color:{ink};">You&rsquo;re booked.</h1>
+      <p style="margin:0 0 14px;font:400 15px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{soft};">{label}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        {row("With", who)}
         {topic_row}
         {meet_row}
       </table>
     </td></tr>
-    <tr><td style="padding:22px 24px 6px;">
+    <tr><td style="padding:18px 22px 0;">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-        <td style="border-radius:12px;background:{accent};">
-          <a href="{manage_url}" style="display:inline-block;padding:13px 22px;font:600 15px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{paper};text-decoration:none;border-radius:12px;">Move or cancel</a>
+        <td style="border-radius:11px;background:{accent};">
+          <a href="{manage_url}" style="display:inline-block;padding:12px 20px;font:600 15px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{paper};text-decoration:none;border-radius:11px;">Manage booking</a>
         </td></tr></table>
-      <p style="margin:12px 0 0;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{mute};">No account needed. That link is the only way back to your booking, so keep this email.</p>
+      <p style="margin:9px 0 0;font:400 12px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{mute};">No account needed.</p>
     </td></tr>
-    <tr><td style="padding:20px 24px 24px;">
-      <p style="margin:0;padding-top:16px;border-top:1px solid {line};font:400 12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{mute};">Sent because you booked a call on {who}&rsquo;s page. Replies go to {who}.</p>
+    <tr><td style="padding:16px 22px 18px;">
+      <p style="margin:0;font:400 11.5px/1.45 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:{mute};">You booked this on {who}&rsquo;s page.</p>
     </td></tr>
   </table>
 </td></tr></table>
 </body></html>"""
-
-def booking_arrived(owner_id, persona_name: str, guest: str, email: str, label: str, topic: str, on_calendar: bool) -> dict:
-    where = "on your calendar" if on_calendar else "saved in StandIn only, your calendar did not confirm it"
-    return send(owner_id, f"New booking: {guest} - {label}",
-                f"{guest} ({email}) booked {label} with {persona_name}.\n\n"
-                f"About: {topic or 'no topic given'}\nStatus: {where}\n\n"
-                f"Open your studio to cancel or move it: {config.WEB_ORIGIN}/studio/bookings")
-
-def lead_arrived(owner_id, persona_name: str, name: str, contact: str, intent: str) -> dict:
-    return send(owner_id, f"New lead: {name or contact}",
-                f"{name or 'Someone'} ({contact}) came through {persona_name}'s page.\n\n"
-                f"What they wanted: {intent or 'not stated'}\n\n{config.WEB_ORIGIN}/studio/leads")
-
-def question_arrived(owner_id, persona_name: str, text: str) -> dict:
-    return send(owner_id, "Your StandIn could not answer a question",
-                f"A visitor asked: {text}\n\nAnswer it once and it stops being a gap:\n"
-                f"{config.WEB_ORIGIN}/studio/gaps")
