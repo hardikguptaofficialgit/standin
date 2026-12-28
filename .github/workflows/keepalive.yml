@@ -1,0 +1,18 @@
+# Render's free instances spin down after a few idle minutes, and the next visitor waits 50 seconds
+# or more for one to wake. That is a bad first impression in a demo, so this pings both services on
+# a schedule and keeps them warm. It costs nothing and touches nothing else.
+name: keepalive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake the web app and the API
+        run: |
+          set -x
+          curl -sS -o /dev/null --max-time 90 -w 'web %{http_code} %{time_total}s\n' https://standin.takealookatmy.cv/
+          curl -sS -o /dev/null --max-time 90 -w 'api %{http_code} %{time_total}s\n' https://standin-api-gb6v.onrender.com/api/health
+          curl -sS -o /dev/null --max-time 90 -w 'persona %{http_code} %{time_total}s\n' https://standin-api-gb6v.onrender.com/api/p/strykerin
