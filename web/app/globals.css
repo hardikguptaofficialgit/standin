@@ -135,6 +135,17 @@ textarea.field { height: auto; padding: 0.6rem 0.85rem; line-height: 1.5; }
 .clay-app .hair-t { box-shadow: inset 0 1px 0 oklch(48% 0.04 70 / 0.10); }
 .clay-app .divide-y > * + * { box-shadow: inset 0 1px 0 oklch(48% 0.04 70 / 0.09); }
 
+/* Studio content: the panels, tiles and rows inside the page are a change of surface, not boxes
+   sitting on it. They keep the clay tone and radius and lose every edge: no hairline (gone above),
+   no top highlight, no inner shading, no drop shadow. Hierarchy comes from tone, spacing and type.
+   The sidebar and the phone bar keep their shadows, because they are the frame around the page
+   rather than a container inside it. */
+.studio-flat .clay,
+.studio-flat .clay-sm,
+.studio-flat .clay-pressed,
+.studio-flat .glass,
+.studio-flat .hairline { box-shadow: none; }
+
 .label { font-size: 0.75rem; color: var(--color-ink-mute); }
 .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-ink-mute); }
 .display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
